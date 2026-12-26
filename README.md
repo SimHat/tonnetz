@@ -78,6 +78,9 @@ The settings are automatable, so your DAW can assign them to knobs or faders. Th
 
 ### Lattice and views
 
+The lattice shows every chord of the chosen interval set exactly once, with fifths running left to right. Notes repeat
+only along its edges, where the pattern wraps around.
+
 * **Tonnetz lattice** – click a note (single pitch), an edge dot (two notes) or a triangle (triad). Holding the
   mouse sustains; dragging across elements plays each one as you enter it. Sounding notes light up in colour.
 * **Scale snapping** – pick a Key and a Scale (major, the modes, minor variants, pentatonics, blues, whole tone,
@@ -88,7 +91,7 @@ The settings are automatable, so your DAW can assign them to knobs or faders. Th
 * **Dual** – the chicken-wire (hexagonal) representation: chord circles (italic = minor-ish), shared-note links, and
   note hexagons.
 * **Trace trajectory (experimental)** – records the path of nodes/chords you visit (yellow notes, green triads,
-  heavier edges) and auto-pans the lattice to follow you. Works for lattice clicks, and MIDI
+  heavier edges) Works for lattice clicks, and MIDI
   from your keyboard. "Reset trace" clears it.
 * **Chord name** in the Chord panel on the left.
 * **Dark** mode is on by default; switch it off for the light look.

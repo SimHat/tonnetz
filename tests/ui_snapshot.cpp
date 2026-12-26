@@ -672,14 +672,30 @@ int main (int argc, char** argv)
         proc.processBlock (audio, off);
     }
 
-    // hit-test sanity: node (3,0) is at svg (129.9, 75) -> px at scale 2*k
+    // the lattice shows every major and minor chord exactly once, in the usual orientation
     {
         auto& view = ed->getTonnetzView();
-        const double S = 1.64; // lattice zoom
-        auto h = view.hitTest ({ (float) (3 * tn::xstep * 50 * S), (float) (75 * S) });
-        CHECK (h.size() == 1 && h[0] == tn::Node ({ 3, 0 }));
-        auto tri = view.hitTest ({ (float) ((3 + 0.33) * tn::xstep * 50 * S), (float) ((75 + 8) * S) });
-        CHECK (tri.size() >= 1);
+        const auto iv = tn::tonnetze()[(size_t) tn::defaultTonnetzIndex];
+        const auto d = tn::domainFor (iv);
+        CHECK (d.cols == 4 && d.rows == 3 && d.nodes().size() == 20 && d.triangles().size() == 24);
+        std::set<std::set<int>> chords;
+        for (auto& t : d.triangles())
+            chords.insert ({ tn::noteId (t[0], iv), tn::noteId (t[1], iv), tn::noteId (t[2], iv) });
+        CHECK (chords.size() == 24);
+        for (auto& n : d.nodes()) CHECK (view.hitTest (view.nodePosition (n)) == std::vector<tn::Node> { n });
+        const auto f = view.nodePosition (d.corner (1, 0)), c = view.nodePosition (d.corner (2, 0)),
+                   g = view.nodePosition (d.corner (3, 0)), e = view.nodePosition (d.corner (2, 1));
+        CHECK (tn::noteId (d.corner (1, 0), iv) == tn::pitchToId (65) && tn::noteId (d.corner (2, 0), iv) == tn::pitchToId (60));
+        CHECK (tn::noteId (d.corner (3, 0), iv) == tn::pitchToId (67) && tn::noteId (d.corner (2, 1), iv) == tn::pitchToId (64));
+        CHECK (c.x > f.x && g.x > c.x && std::abs (c.y - g.y) < 0.5f); // fifths in a row
+        CHECK (e.y < c.y && e.x > c.x && e.x < g.x);                   // the major third above, between C and G
+        for (auto& set : tn::tonnetze()) // every interval set fits
+        {
+            const auto dd = tn::domainFor (set);
+            std::set<int> notes;
+            for (auto& n : dd.nodes()) notes.insert (tn::noteId (n, set));
+            CHECK ((int) notes.size() == 12 / std::gcd (std::gcd (set[0], set[1]), std::gcd (set[2], 12)));
+        }
     }
 
     // a lit F major triad (F A C) on the lattice

@@ -34,18 +34,19 @@ public:
 
     // Exposed for tests: which lattice element lies under a point (component coordinates).
     std::vector<tn::Node> hitTest (juce::Point<float> p) const;
+    juce::Point<float> nodePosition (tn::Node) const;
 
 private:
     void timerCallback() override;
 
-    // coordinate helpers: the site shows its svg at 2x with a translation (tx, ty)
-    static double pxPerUnit() { return 1.64; }
-    tn::Pt toPx (tn::Pt svg) const { return { (svg.x + tx) * pxPerUnit(), (svg.y + ty) * pxPerUnit() }; }
-    tn::Pt toSvg (juce::Point<float> px) const { return { px.x / pxPerUnit() - tx, px.y / pxPerUnit() - ty }; }
-    juce::Rectangle<double> boundsSvg() const { return { -tx, -ty, getWidth() / pxPerUnit(), getHeight() / pxPerUnit() }; }
+    // coordinate helpers: the lattice patch is scaled to fit the component and centred in it
+    void layout();
+    double pxPerUnit() const { return zoom; }
+    tn::Pt toPx (tn::Pt svg) const { return { (svg.x + tx) * zoom, (svg.y + ty) * zoom }; }
+    tn::Pt toSvg (juce::Point<float> px) const { return { px.x / zoom - tx, px.y / zoom - ty }; }
 
-    void paintTonnetz (juce::Graphics&, const std::vector<tn::Node>&);
-    void paintChicken (juce::Graphics&, const std::vector<tn::Node>&);
+    void paintTonnetz (juce::Graphics&);
+    void paintChicken (juce::Graphics&);
     void drawNote (juce::Graphics&, tn::Node, bool withText);
     void drawTrichord (juce::Graphics&, const std::vector<tn::Node>&);
     void drawDichord (juce::Graphics&, const std::vector<tn::Node>&);
@@ -70,7 +71,6 @@ private:
 
     void press (const std::vector<tn::Node>& nodes);
     void releaseCurrent();
-    void panTo (tn::Pt svg);
     void processExternalBuffer();
 
     TonnetzProcessor& proc;
@@ -92,9 +92,7 @@ private:
     std::vector<int> extOn, extOff;
     juce::uint32 extLast = 0;
 
-    // pan animation
-    double tx = 0, ty = 0;
-    double panFromX = 0, panFromY = 0, panToX = 0, panToY = 0;
-    juce::uint32 panStart = 0;
-    bool panning = false;
+    // the lattice patch on screen
+    tn::Domain domain = tn::domainFor (tn::tonnetze()[(size_t) tn::defaultTonnetzIndex]);
+    double zoom = 1.0, tx = 0, ty = 0;
 };

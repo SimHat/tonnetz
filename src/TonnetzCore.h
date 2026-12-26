@@ -52,7 +52,8 @@ struct Pt { double x = 0, y = 0; };
 
 inline Pt logicalToSvg (Node n)
 {
-    return { n.x * xstep * baseSize, (n.y + n.x / 2.0) * baseSize };
+    // Fifths run left to right, major thirds up and to the right (for 3,4,5), so major triads point up.
+    return { -(n.y + n.x / 2.0) * baseSize, -n.x * xstep * baseSize };
 }
 
 // ---- pitch mapping ---------------------------------------------------------------------------
@@ -114,17 +115,76 @@ inline std::array<std::vector<Node>, 3> dichordsAt (Node n)
     return { { { n, { n.x + 1, n.y } }, { n, { n.x, n.y + 1 } }, { n, { n.x - 1, n.y + 1 } } } };
 }
 
-// Nodes whose svg position falls inside [xmin,xmax] x [ymin,ymax] (svg units), as the site does.
-inline std::vector<Node> nodesInBounds (double xmin, double ymin, double xmax, double ymax)
+// The smallest patch of the lattice that holds every chord the interval set can make: `cols` x `rows` cells
+// (a cell is one upward and one downward triangle), one cell per reachable pitch class. Cell corners are
+// addressed as (a, b): a steps to the right, b steps up and to the right. Notes repeat only along the border.
+struct Domain
 {
-    std::vector<Node> out;
-    int x0 = (int) std::floor (xmin / (baseSize * xstep)), x1 = (int) std::ceil (xmax / (baseSize * xstep));
-    for (int xi = x0; xi <= x1; ++xi)
+    int cols = 1, rows = 1, a0 = 0, b0 = 0;
+
+    static Node node (int a, int b) { return { b, -a - b }; }
+    Node corner (int i, int j) const { return node (a0 + i, b0 + j); }
+
+    std::vector<Node> nodes() const
     {
-        int y0 = (int) std::floor (ymin / baseSize - xi / 2.0), y1 = (int) std::ceil (ymax / baseSize - xi / 2.0);
-        for (int yi = y0; yi <= y1; ++yi) out.push_back ({ xi, yi });
+        std::vector<Node> v;
+        for (int j = 0; j <= rows; ++j)
+            for (int i = 0; i <= cols; ++i) v.push_back (corner (i, j));
+        return v;
     }
-    return out;
+    std::vector<std::vector<Node>> triangles() const
+    {
+        std::vector<std::vector<Node>> v;
+        for (int j = 0; j < rows; ++j)
+            for (int i = 0; i < cols; ++i)
+            {
+                v.push_back ({ corner (i, j), corner (i + 1, j), corner (i, j + 1) });         // points up
+                v.push_back ({ corner (i + 1, j + 1), corner (i, j + 1), corner (i + 1, j) }); // points down
+            }
+        return v;
+    }
+    std::vector<std::vector<Node>> edges() const
+    {
+        std::vector<std::vector<Node>> v;
+        for (int j = 0; j <= rows; ++j)
+            for (int i = 0; i <= cols; ++i)
+            {
+                if (i < cols) v.push_back ({ corner (i, j), corner (i + 1, j) });
+                if (j < rows) v.push_back ({ corner (i, j), corner (i, j + 1) });
+                if (i < cols && j < rows) v.push_back ({ corner (i + 1, j), corner (i, j + 1) });
+            }
+        return v;
+    }
+};
+
+inline Domain domainFor (const Intervals& iv)
+{
+    const int stepA = noteId (Domain::node (1, 0), iv), stepB = noteId (Domain::node (0, 1), iv);
+    const int count = 12 / std::gcd (std::gcd (iv[0], iv[1]), std::gcd (iv[2], 12));
+    Domain best;
+    double bestScore = 1.0e9;
+    for (int cols = 1; cols <= count; ++cols)
+    {
+        if (count % cols != 0) continue;
+        const int rows = count / cols;
+        unsigned seen = 0;
+        int distinct = 0;
+        for (int j = 0; j < rows; ++j)
+            for (int i = 0; i < cols; ++i)
+            {
+                const unsigned bit = 1u << mod (i * stepA + j * stepB, 12);
+                if ((seen & bit) == 0) { seen |= bit; ++distinct; }
+            }
+        if (distinct != count) continue;
+        // the most nearly square shape on screen
+        const double score = std::abs (std::log ((cols + rows * 0.5) / (rows * xstep)));
+        if (score < bestScore) { bestScore = score; best.cols = cols; best.rows = rows; }
+    }
+    // put C two steps in from the bottom left, so the seven chords of C major sit together
+    for (int b = 0; b < 12; ++b)
+        for (int a = 0; a < 12; ++a)
+            if (noteId (Domain::node (a, b), iv) == 3) { best.a0 = a - 2; best.b0 = b; return best; }
+    return best;
 }
 
 // ---- chord naming (port of chordDisplay.js) --------------------------------------------------
@@ -641,8 +701,6 @@ inline Voicing voiceInWindow (int rootPitch, const std::vector<int>& iv, int sta
 class Trace
 {
 public:
-    std::function<void (Node)> onActivate; // used by the view to auto-pan
-
     void reset (const Intervals& newIv)
     {
         iv = newIv;
@@ -652,7 +710,7 @@ public:
     int nodeStatus (Node n) const
     {
         if (isActive (n)) return 2;
-        return visited.count (genKey ({ n })) ? 1 : 0;
+        return visited.count (noteKey ({ n })) ? 1 : 0;
     }
 
     int chordStatus (const std::vector<Node>& nodes) const
@@ -660,7 +718,7 @@ public:
         bool all = true;
         for (auto& n : nodes) all = all && isActive (n);
         if (all) return 2;
-        return visited.count (genKey (nodes)) ? 1 : 0;
+        return visited.count (noteKey (nodes)) ? 1 : 0;
     }
 
     // A click on the lattice: we know exactly which node each pitch belongs to.
@@ -734,14 +792,22 @@ private:
     std::set<std::string> visited;
     std::vector<std::vector<Node>> lastChords;
 
-    bool isActive (Node n) const { return std::find (active.begin(), active.end(), n) != active.end(); }
+    bool isActive (Node n) const
+    {
+        return std::any_of (active.begin(), active.end(), [&] (Node m) { return noteId (m, iv) == noteId (n, iv); });
+    }
+    std::string noteKey (const std::vector<Node>& nodes) const
+    {
+        unsigned bits = 0;
+        for (auto& n : nodes) bits |= 1u << noteId (n, iv);
+        return std::to_string (bits);
+    }
 
     void activate (Node n)
     {
         trajectory.push_back (n);
         active.push_back (n);
-        visited.insert (genKey ({ n }));
-        if (onActivate) onActivate (n);
+        visited.insert (noteKey ({ n }));
     }
 
     void updateChords()
@@ -751,11 +817,11 @@ private:
         {
             for (auto d : { Node { 1, 0 }, Node { 0, 1 }, Node { -1, 1 } })
                 if (on ({ n.x + d.x, n.y + d.y }))
-                    visited.insert (genKey ({ n, { n.x + d.x, n.y + d.y } }));
+                    visited.insert (noteKey ({ n, { n.x + d.x, n.y + d.y } }));
             if (on ({ n.x + 1, n.y }) && on ({ n.x, n.y + 1 }))
-                visited.insert (genKey (triangleA (n)));
+                visited.insert (noteKey (triangleA (n)));
             if (on ({ n.x - 1, n.y + 1 }) && on ({ n.x, n.y + 1 }))
-                visited.insert (genKey (triangleB (n)));
+                visited.insert (noteKey (triangleB (n)));
         }
         lastChords.push_back (active);
         if (lastChords.size() > 64) lastChords.erase (lastChords.begin());
