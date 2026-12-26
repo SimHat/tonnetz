@@ -32,6 +32,45 @@ int main (int argc, char** argv)
     juce::File outDir (argc > 1 ? juce::String (argv[1]) : juce::String ("."));
     outDir.createDirectory();
 
+    // Optional: load a built .vst3 the way a DAW does and check that notes come out of it.
+    if (argc > 2)
+    {
+        juce::VST3PluginFormat format;
+        juce::OwnedArray<juce::PluginDescription> found;
+        format.findAllTypesForFile (found, juce::String (argv[2]));
+        CHECK (found.size() == 1);
+        if (found.isEmpty()) return 1;
+        juce::String error;
+        auto plugin = format.createInstanceFromDescription (*found[0], 44100, 512, error);
+        CHECK (plugin != nullptr);
+        if (plugin == nullptr) { std::printf ("%s\n", error.toRawUTF8()); return 1; }
+        plugin->enableAllBuses();
+        plugin->prepareToPlay (44100, 512);
+        std::printf ("hosted: in %d out %d, midi in %d out %d\n", plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels(),
+                     (int) plugin->acceptsMidi(), (int) plugin->producesMidi());
+        juce::AudioBuffer<float> audio (juce::jmax (2, plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels()), 512);
+        auto run = [&] (const char* label, const juce::MidiMessage& m)
+        {
+            juce::MidiBuffer midi;
+            midi.addEvent (m, 0);
+            audio.clear();
+            plugin->processBlock (audio, midi);
+            juce::String s;
+            int count = 0;
+            for (auto e : midi) { s << " [" << e.getMessage().getDescription() << " ch" << e.getMessage().getChannel() << "]"; ++count; }
+            std::printf ("%s ->%s\n", label, count ? s.toRawUTF8() : " nothing");
+            return count;
+        };
+        for (int ch : { 1, 2 })
+        {
+            CHECK (run ("note on C4", juce::MidiMessage::noteOn (ch, 60, (juce::uint8) 100)) > 0);
+            CHECK (run ("note off C4", juce::MidiMessage::noteOff (ch, 60)) > 0);
+        }
+        run ("pitch wheel", juce::MidiMessage::pitchWheel (1, 9000));
+        std::printf (failures ? "%d FAILURES\n" : "hosted plugin passes notes\n", failures);
+        return failures ? 1 : 0;
+    }
+
     TonnetzProcessor proc;
     proc.setPlayConfigDetails (0, 2, 44100, 512);
     proc.prepareToPlay (44100, 512);

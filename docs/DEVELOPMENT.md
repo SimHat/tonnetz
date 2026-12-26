@@ -39,6 +39,7 @@ cmake --build build-linux --target tonnetz_core_tests
 ```
 
 `tonnetz_ui_snapshot <outdir>` is built with the Windows plugin and run on Windows.
+Pass a built `.vst3` as a second argument to host it and check that MIDI comes out.
 
 ## macOS (GitHub Actions)
 

@@ -70,6 +70,7 @@ if(TONNETZ_BUILD_TESTS)
     target_compile_definitions(tonnetz_ui_snapshot PRIVATE
         JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_MODULE_AVAILABLE_juce_audio_utils=1
+        JUCE_PLUGINHOST_VST3=1
         JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
     target_include_directories(tonnetz_ui_snapshot PRIVATE src)
     target_link_libraries(tonnetz_ui_snapshot PRIVATE
