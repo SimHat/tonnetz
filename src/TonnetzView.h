@@ -11,6 +11,17 @@
 
 class TonnetzProcessor;
 
+// A magnifying glass with a plus or a minus in it.
+class ZoomButton : public juce::Button
+{
+public:
+    explicit ZoomButton (bool zoomsIn) : juce::Button (zoomsIn ? "Zoom in" : "Zoom out"), in (zoomsIn) { setTooltip (getName()); }
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+
+private:
+    bool in;
+};
+
 class TonnetzView : public juce::Component, private juce::Timer
 {
 public:
@@ -31,6 +42,12 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override { releaseCurrent(); }
     void mouseExit (const juce::MouseEvent&) override {}
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    static constexpr double minZoom = 0.5, maxZoom = 2.0;
+    void setZoomLevel (double level); // 1 = default
+    double getZoomLevel() const;
+    ZoomButton zoomOut { false }, zoomIn { true };
 
     // Exposed for tests: which lattice element lies under a point (component coordinates).
     std::vector<tn::Node> hitTest (juce::Point<float> p) const;
@@ -39,7 +56,10 @@ public:
 private:
     void timerCallback() override;
 
-    // coordinate helpers: the lattice patch is scaled to fit the component and centred in it
+    // coordinate helpers: at the default zoom the patch holding every chord just fits the component; the lattice
+    // repeats around it
+    std::vector<tn::Node> visibleNodes() const;
+    void panTo (tn::Pt svg);
     void layout();
     double pxPerUnit() const { return zoom; }
     tn::Pt toPx (tn::Pt svg) const { return { (svg.x + tx) * zoom, (svg.y + ty) * zoom }; }
@@ -95,4 +115,9 @@ private:
     // the lattice patch on screen
     tn::Domain domain = tn::domainFor (tn::tonnetze()[(size_t) tn::defaultTonnetzIndex]);
     double zoom = 1.0, tx = 0, ty = 0;
+
+    // trace mode pans the lattice to follow the path
+    double panX = 0, panY = 0, panFromX = 0, panFromY = 0, panToX = 0, panToY = 0;
+    juce::uint32 panStart = 0;
+    bool panning = false;
 };

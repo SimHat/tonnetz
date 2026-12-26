@@ -114,6 +114,7 @@ public:
     void getAppliedScale (int& root, int& scale) const;
 
     // The editor's last size (persisted with the state).
+    double latticeZoom = 1.0; // 1 = default size of the lattice
     int savedEditorWidth = 0;
 
 private:

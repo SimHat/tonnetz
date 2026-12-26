@@ -696,6 +696,7 @@ void TonnetzProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     auto state = apvts.copyState();
     if (savedEditorWidth > 0) state.setProperty ("editorWidth2", savedEditorWidth, nullptr);
+    state.setProperty ("latticeZoom", latticeZoom, nullptr);
     {
         const juce::ScopedLock sl (enabledLock);
         state.setProperty ("enabledSet", juce::String (enabled.serialize()), nullptr);
@@ -713,6 +714,7 @@ void TonnetzProcessor::setStateInformation (const void* data, int size)
             auto vt = juce::ValueTree::fromXml (*xml);
             savedEditorWidth = (int) vt.getProperty ("editorWidth2", 0); // older "editorWidth" values are ignored on purpose
             apvts.replaceState (vt);
+            latticeZoom = (double) vt.getProperty ("latticeZoom", 1.0);
             if (vt.hasProperty ("enabledSet"))
             {
                 {

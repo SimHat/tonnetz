@@ -672,7 +672,7 @@ int main (int argc, char** argv)
         proc.processBlock (audio, off);
     }
 
-    // the lattice shows every major and minor chord exactly once, in the usual orientation
+    // the usual orientation; the middle of the lattice holds every chord, and it repeats around that
     {
         auto& view = ed->getTonnetzView();
         const auto iv = tn::tonnetze()[(size_t) tn::defaultTonnetzIndex];
@@ -689,6 +689,28 @@ int main (int argc, char** argv)
         CHECK (tn::noteId (d.corner (3, 0), iv) == tn::pitchToId (67) && tn::noteId (d.corner (2, 1), iv) == tn::pitchToId (64));
         CHECK (c.x > f.x && g.x > c.x && std::abs (c.y - g.y) < 0.5f); // fifths in a row
         CHECK (e.y < c.y && e.x > c.x && e.x < g.x);                   // the major third above, between C and G
+        // the grid fills the panel, and zooms with the wheel and the two buttons about its centre
+        CHECK (! view.hitTest ({ 6.0f, 6.0f }).empty() && ! view.hitTest ({ (float) view.getWidth() - 6.0f, 6.0f }).empty());
+        CHECK (view.getZoomLevel() == 1.0);
+        auto spacing = [&] { return view.nodePosition (d.corner (1, 0)).x - view.nodePosition (d.corner (0, 0)).x; };
+        const float at1 = spacing();
+        view.zoomIn.onClick();
+        CHECK (std::abs (spacing() - at1 * 1.2f) < 0.1f);
+        view.zoomOut.onClick();
+        CHECK (view.getZoomLevel() == 1.0 && std::abs (spacing() - at1) < 0.1f);
+        for (int i = 0; i < 20; ++i) view.zoomOut.onClick();
+        CHECK (view.getZoomLevel() == TonnetzView::minZoom && ! view.zoomOut.isEnabled());
+        CHECK (view.hitTest (view.nodePosition (d.corner (2, 1))) == std::vector<tn::Node> { d.corner (2, 1) });
+        {
+            juce::MemoryBlock saved;
+            proc.getStateInformation (saved);
+            proc.latticeZoom = 1.7;
+            proc.setStateInformation (saved.getData(), (int) saved.getSize());
+            CHECK (proc.latticeZoom == TonnetzView::minZoom);
+        }
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+        save (*editor, outDir.getChildFile ("11_zoomed_out.png"));
+        view.setZoomLevel (1.0);
         for (auto& set : tn::tonnetze()) // every interval set fits
         {
             const auto dd = tn::domainFor (set);

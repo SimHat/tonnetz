@@ -8,7 +8,12 @@ using tn::Pt;
 
 TonnetzView::TonnetzView (TonnetzProcessor& p) : proc (p)
 {
-    addAndMakeVisible (info);
+    addAndMakeVisible (zoomOut);
+    addAndMakeVisible (zoomIn);
+    addAndMakeVisible (info); // last: the open info text covers the zoom buttons
+    zoomOut.onClick = [this] { setZoomLevel (getZoomLevel() / 1.2); };
+    zoomIn.onClick = [this] { setZoomLevel (getZoomLevel() * 1.2); };
+    tr.onActivate = [this] (Node n) { panTo (tn::logicalToSvg (n)); };
     tr.reset (iv);
     startTimerHz (30);
 }
@@ -22,6 +27,8 @@ TonnetzView::~TonnetzView()
 void TonnetzView::resized()
 {
     layout();
+    zoomIn.setBounds (getWidth() - 40, getHeight() - 40, 30, 30);
+    zoomOut.setBounds (getWidth() - 76, getHeight() - 40, 30, 30);
     info.layoutInParent();
 }
 
@@ -38,9 +45,49 @@ void TonnetzView::layout()
         first = false;
     }
     box = box.expanded (34.0); // room for the note circles and the dual view's hexagons
-    zoom = std::max (0.1, std::min ({ getWidth() / box.getWidth(), getHeight() / box.getHeight(), 3.0 }));
-    tx = getWidth() / (2.0 * zoom) - box.getCentreX();
-    ty = getHeight() / (2.0 * zoom) - box.getCentreY();
+    const double fit = std::max (0.1, std::min ({ getWidth() / box.getWidth(), getHeight() / box.getHeight(), 3.0 }));
+    zoom = fit * getZoomLevel();
+    tx = getWidth() / (2.0 * zoom) - box.getCentreX() + panX;
+    ty = getHeight() / (2.0 * zoom) - box.getCentreY() + panY;
+}
+
+double TonnetzView::getZoomLevel() const { return juce::jlimit (minZoom, maxZoom, proc.latticeZoom); }
+
+void TonnetzView::setZoomLevel (double level)
+{
+    level = juce::jlimit (minZoom, maxZoom, level);
+    if (std::abs (level - 1.0) < 0.04) level = 1.0; // easy to get back to the default
+    releaseCurrent();
+    proc.latticeZoom = level;
+    zoomOut.setEnabled (level > minZoom);
+    zoomIn.setEnabled (level < maxZoom);
+    layout();
+    repaint();
+}
+
+void TonnetzView::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    if (wheel.deltaY != 0.0f && ! wheel.isInertial) setZoomLevel (getZoomLevel() * std::exp (wheel.deltaY * 0.4));
+}
+
+std::vector<Node> TonnetzView::visibleNodes() const
+{
+    return tn::nodesInBounds (-tx - 60, -ty - 60, -tx + getWidth() / zoom + 60, -ty + getHeight() / zoom + 60);
+}
+
+void ZoomButton::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    auto r = getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (down ? style::hover : style::bg);
+    g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (over ? style::ink : style::line);
+    g.drawRoundedRectangle (r, 6.0f, 1.2f);
+    g.setColour (style::ink.withAlpha (isEnabled() ? 1.0f : 0.35f));
+    const float cx = r.getCentreX() - 2.0f, cy = r.getCentreY() - 2.0f, rad = 7.0f;
+    g.drawEllipse (cx - rad, cy - rad, 2 * rad, 2 * rad, 1.8f);
+    g.drawLine (cx + rad * 0.7f, cy + rad * 0.7f, cx + rad + 4.5f, cy + rad + 4.5f, 2.4f);
+    g.drawLine (cx - 3.5f, cy, cx + 3.5f, cy, 1.6f);
+    if (in) g.drawLine (cx, cy - 3.5f, cx, cy + 3.5f, 1.6f);
 }
 
 juce::Point<float> TonnetzView::nodePosition (Node n) const
@@ -63,6 +110,8 @@ void TonnetzView::setConfig (int idx, bool d, bool t)
     trace = t;
     if (idxChanged || traceChanged)
     {
+        panX = panY = 0;
+        panning = false;
         tr.reset (iv);
         extOn.clear();
         extOff.clear();
@@ -82,6 +131,9 @@ void TonnetzView::resetTrace()
     tr.reset (iv);
     extOn.clear();
     extOff.clear();
+    panX = panY = 0;
+    panning = false;
+    layout();
     repaint();
 }
 
@@ -107,7 +159,31 @@ void TonnetzView::processExternalBuffer()
     repaint();
 }
 
-void TonnetzView::timerCallback() { processExternalBuffer(); }
+void TonnetzView::panTo (Pt svg)
+{
+    const auto p = toPx (svg);
+    if (p.x > 0 && p.x < getWidth() && p.y > 0 && p.y < getHeight()) return; // already in view
+    panFromX = panX; panFromY = panY;
+    panToX = panX + (getWidth() / (2.0 * zoom) - tx - svg.x);
+    panToY = panY + (getHeight() / (2.0 * zoom) - ty - svg.y);
+    panStart = juce::Time::getMillisecondCounter();
+    panning = true;
+}
+
+void TonnetzView::timerCallback()
+{
+    processExternalBuffer();
+    if (panning)
+    {
+        const double t = std::min (1.0, (juce::Time::getMillisecondCounter() - panStart) / 300.0);
+        const double e = 1.0 - std::pow (1.0 - t, 3.0);
+        panX = panFromX + (panToX - panFromX) * e;
+        panY = panFromY + (panToY - panFromY) * e;
+        if (t >= 1.0) panning = false;
+        layout();
+        repaint();
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // state helpers
@@ -260,16 +336,18 @@ void TonnetzView::drawDichord (juce::Graphics& g, const std::vector<Node>& nodes
 
 void TonnetzView::paintTonnetz (juce::Graphics& g)
 {
-    for (auto& t : domain.triangles()) drawTrichord (g, t);
-    for (auto& d : domain.edges()) drawDichord (g, d);
-    for (auto& n : domain.nodes()) drawNote (g, n, true);
+    const auto nodes = visibleNodes();
+    for (auto& n : nodes) { drawTrichord (g, tn::triangleA (n)); drawTrichord (g, tn::triangleB (n)); }
+    for (auto& n : nodes) for (auto& d : tn::dichordsAt (n)) drawDichord (g, d);
+    for (auto& n : nodes) drawNote (g, n, true);
 }
 
 void TonnetzView::paintChicken (juce::Graphics& g)
 {
-    for (auto& n : domain.nodes()) drawNote (g, n, false);
-    for (auto& d : domain.edges()) drawDichord (g, d);
-    for (auto& t : domain.triangles()) drawTrichord (g, t);
+    const auto nodes = visibleNodes();
+    for (auto& n : nodes) drawNote (g, n, false);
+    for (auto& n : nodes) for (auto& d : tn::dichordsAt (n)) drawDichord (g, d);
+    for (auto& n : nodes) { drawTrichord (g, tn::triangleA (n)); drawTrichord (g, tn::triangleB (n)); }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -303,25 +381,28 @@ std::vector<Pt> TonnetzView::hexagon (Node n) const
 std::vector<Node> TonnetzView::hitTest (juce::Point<float> px) const
 {
     const Pt p = toSvg (px);
+    const auto nodes = visibleNodes();
     auto dist = [] (Pt a, Pt c) { return std::hypot (a.x - c.x, a.y - c.y); };
 
     if (! dual)
     {
-        for (auto& n : domain.nodes())
+        for (auto& n : nodes)
             if (dist (p, tn::logicalToSvg (n)) <= 12.0) return { n };
 
         double best = 3.0;
         std::vector<Node> bestChord;
-        for (auto& d : domain.edges())
-        {
-            double e = style::distToSegment (p, tn::logicalToSvg (d[0]), tn::logicalToSvg (d[1]));
-            if (e <= best) { best = e; bestChord = d; }
-        }
+        for (auto& n : nodes)
+            for (auto& d : tn::dichordsAt (n))
+            {
+                double e = style::distToSegment (p, tn::logicalToSvg (d[0]), tn::logicalToSvg (d[1]));
+                if (e <= best) { best = e; bestChord = d; }
+            }
         if (! bestChord.empty()) return bestChord;
 
-        for (auto& t : domain.triangles())
-            if (style::pointInPolygon ({ tn::logicalToSvg (t[0]), tn::logicalToSvg (t[1]), tn::logicalToSvg (t[2]) }, p))
-                return t;
+        for (auto& n : nodes)
+            for (auto& t : { tn::triangleA (n), tn::triangleB (n) })
+                if (style::pointInPolygon ({ tn::logicalToSvg (t[0]), tn::logicalToSvg (t[1]), tn::logicalToSvg (t[2]) }, p))
+                    return t;
         return {};
     }
 
@@ -329,32 +410,34 @@ std::vector<Node> TonnetzView::hitTest (juce::Point<float> px) const
     {
         double best = 10.0;
         std::vector<Node> bestChord;
-        for (auto& t : domain.triangles())
-        {
-            double e = dist (p, chickenCentre (t));
-            if (e <= best) { best = e; bestChord = t; }
-        }
+        for (auto& n : nodes)
+            for (auto& t : { tn::triangleA (n), tn::triangleB (n) })
+            {
+                double e = dist (p, chickenCentre (t));
+                if (e <= best) { best = e; bestChord = t; }
+            }
         if (! bestChord.empty()) return bestChord;
     }
     {
         double best = 3.0;
         std::vector<Node> bestChord;
-        for (auto& d : domain.edges())
-        {
-            auto seg = chickenDichordSegment (d);
-            double e = style::distToSegment (p, seg[0], seg[1]);
-            if (e <= best) { best = e; bestChord = d; }
-        }
+        for (auto& n : nodes)
+            for (auto& d : tn::dichordsAt (n))
+            {
+                auto seg = chickenDichordSegment (d);
+                double e = style::distToSegment (p, seg[0], seg[1]);
+                if (e <= best) { best = e; bestChord = d; }
+            }
         if (! bestChord.empty()) return bestChord;
     }
-    for (auto& n : domain.nodes())
+    for (auto& n : nodes)
         if (style::pointInPolygon (hexagon (n), p)) return { n };
     return {};
 }
 
 void TonnetzView::press (const std::vector<Node>& nodes)
 {
-    if (nodes.empty() || ! proc.isEnabled (idsOf (nodes))) return; // only enabled elements sound
+    if (nodes.empty() || panning || ! proc.isEnabled (idsOf (nodes))) return; // only enabled elements sound
     heldNodes = nodes;
     heldPitches = tn::pitchesForNodes (nodes, iv, proc.getCentre(), proc.getDoubleRoot());
     heldToken = proc.pressPitches (heldPitches);
