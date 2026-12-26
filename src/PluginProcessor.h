@@ -18,6 +18,8 @@ inline constexpr const char* dual = "dual";             // chicken-wire view
 inline constexpr const char* trace = "trace";           // trace trajectory
 inline constexpr const char* snapInput = "snapInput"; // snap incoming notes to enabled notes
 inline constexpr const char* dark = "dark";           // dark colour theme (default)
+inline constexpr const char* detune = "detune";       // cents, applied to everything sent (as pitch bend)
+inline constexpr const char* bendRange = "bendRange"; // the receiving instrument's pitch bend range, semitones
 inline constexpr const char* zonesOn = "zonesOn";       // hand zones (remap physical keys to hand octaves)
 inline constexpr const char* leftOn = "leftOn";
 inline constexpr const char* rightOn = "rightOn";
@@ -172,6 +174,15 @@ private:
     juce::Random rng;
 
     double sr = 44100.0;
+
+    // detune: the output is rewritten so each channel carries (pitch wheel + detune offset)
+    void applyDetune (juce::MidiBuffer&);
+    juce::MidiBuffer detuned;
+    std::array<int, 16> wheel { 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192,
+                                8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192 }; // incoming pitch wheel
+    std::array<bool, 16> usedCh {};   // channels we have sent notes on
+    std::array<bool, 16> bentCh {};   // channels currently carrying a detune offset
+    int lastBendOffset = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TonnetzProcessor)
 };

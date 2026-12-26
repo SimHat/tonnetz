@@ -51,6 +51,46 @@ int main (int argc, char** argv)
         proc.releasePitches (token);
     }
 
+    // ---- detune: sent as pitch bend, added to the incoming pitch wheel ---------------------------
+    {
+        proc.allNotesOff();
+        juce::AudioBuffer<float> audio (2, 512);
+        juce::MidiBuffer flush;
+        proc.processBlock (audio, flush);
+        auto wheels = [] (const juce::MidiBuffer& m)
+        {
+            std::vector<int> v;
+            for (auto e : m) if (e.getMessage().isPitchWheel() && e.getMessage().getChannel() == 1) v.push_back (e.getMessage().getPitchWheelValue());
+            return v;
+        };
+        setP (proc, ids::detune, 10.0f);
+        juce::MidiBuffer on;
+        on.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 0);
+        proc.processBlock (audio, on);
+        CHECK (! wheels (on).empty() && wheels (on).back() == 8192 + 410); // 10 cents at +-2 semitones
+        bool bendBeforeNote = false;
+        for (auto e : on) { if (e.getMessage().isPitchWheel()) bendBeforeNote = true; if (e.getMessage().isNoteOn()) break; }
+        CHECK (bendBeforeNote);
+        juce::MidiBuffer w;
+        w.addEvent (juce::MidiMessage::pitchWheel (1, 9000), 0);
+        proc.processBlock (audio, w);
+        CHECK (wheels (w) == std::vector<int> { 9410 });
+        setP (proc, ids::bendRange, 12.0f);
+        juce::MidiBuffer r;
+        proc.processBlock (audio, r);
+        CHECK (wheels (r) == std::vector<int> { 9068 });
+        setP (proc, ids::detune, 0.0f);
+        juce::MidiBuffer z;
+        proc.processBlock (audio, z);
+        CHECK (wheels (z) == std::vector<int> { 9000 }); // back to the wheel alone
+        juce::MidiBuffer done;
+        done.addEvent (juce::MidiMessage::pitchWheel (1, 8192), 0);
+        done.addEvent (juce::MidiMessage::noteOff (1, 60), 1);
+        proc.processBlock (audio, done);
+        CHECK (wheels (done) == std::vector<int> { 8192 });
+        setP (proc, ids::bendRange, 2.0f);
+    }
+
     // ---- keyboard input snapping (thru on, snap on, C major enabled) -------------------------------
     {
         proc.allNotesOff();

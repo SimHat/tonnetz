@@ -41,6 +41,9 @@ private:
 
         // plugin-specific controls
         juce::ToggleButton darkBox { "Dark mode" };
+        juce::Slider detune { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+        juce::ComboBox bendRange;
+        juce::Label detuneLabel { {}, "Detune (cents)" }, bendLabel { {}, "Synth bend range" };
         juce::ToggleButton snapIn { "Snap MIDI input to enabled notes" };
         juce::TextButton reset { "Reset trace" };
 
@@ -80,6 +83,8 @@ private:
     using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;
     using ComboAtt = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+    std::unique_ptr<SliderAtt> detuneAtt;
+    std::unique_ptr<ComboAtt> bendRangeAtt;
     std::unique_ptr<ButtonAtt> darkAtt, zonesAtt, leftAtt, rightAtt, voiceAtt;
     std::unique_ptr<ComboAtt> leftModeAtt, rightModeAtt, chordTypeAtt;
     std::unique_ptr<ButtonAtt> snapAtt, traceAtt;

@@ -172,8 +172,10 @@ Both work on notes from your keyboard, not on clicks in the lattice.
 
 | Control | Meaning |
 |---|---|
-| Snap MIDI input to enabled notes | Incoming notes are moved to the nearest enabled note (ties go down) so only enabled notes can sound; the note-off follows the snapped note. If nothing is enabled, incoming notes are swallowed. CC, pitch bend etc. pass through unchanged |
+| Snap MIDI input to enabled notes | Incoming notes are moved to the nearest enabled note (ties go down) so only enabled notes can sound; the note-off follows the snapped note. If nothing is enabled, incoming notes are swallowed. CC, aftertouch etc. pass through unchanged, as does pitch bend when Detune is 0 |
 | Left hand / Right hand key and scale | Locks a hand to its own scale (needs *Hand zones*). A locked hand snaps to that scale and builds its chords from it, ignoring the lattice selection and right-click edits. *Lattice scale* (default) follows the lattice |
+| Detune (cents) | Shifts everything the plugin sends by -100 to +100 cents, using pitch bend. Your pitch wheel still works on top. Double-click to reset |
+| Synth bend range | Set this to the pitch bend range of the instrument you are playing (often ±2), or the detune will be the wrong size |
 | Tonnetz / Dual / Trace | Also exposed as automatable parameters |
 
 The editor is resizable (fixed aspect ratio) and the size is saved with the project.

@@ -38,6 +38,8 @@ APVTS::ParameterLayout TonnetzProcessor::createLayout()
     p.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::rightIn, 1 }, "Right keys", 0, 84, 60, octAttr));
     p.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::rightOut, 1 }, "Right plays from", 0, 84, 60, octAttr));
     p.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { ids::dark, 1 }, "Dark mode", true));
+    p.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::detune, 1 }, "Detune (cents)", -100, 100, 0));
+    p.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::bendRange, 1 }, "Bend range (semitones)", 1, 48, 2));
     const juce::StringArray modes { "Notes", "Chord", "Root only" };
     p.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::leftMode, 1 }, "Left mode", modes, 0));
     p.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::rightMode, 1 }, "Right mode", modes, 0));
@@ -169,6 +171,8 @@ bool TonnetzProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 void TonnetzProcessor::prepareToPlay (double sampleRate, int)
 {
     sr = sampleRate;
+    detuned.ensureSize (8192);
+    lastBendOffset = 0; // re-send the detune to channels already in use
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -613,7 +617,48 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
     for (int i = 0; i < z2; ++i) handle (toAudioBuf[(size_t) (s2 + i)]);
     toAudioFifo.finishedRead (z1 + z2);
 
+    applyDetune (out);
     midi.swapWith (out);
+}
+
+void TonnetzProcessor::applyDetune (juce::MidiBuffer& out)
+{
+    const float cents = *apvts.getRawParameterValue (ids::detune);
+    const float range = *apvts.getRawParameterValue (ids::bendRange);
+    const int offset = juce::roundToInt (cents / (range * 100.0f) * 8192.0f);
+    const bool changed = offset != lastBendOffset;
+    lastBendOffset = offset;
+
+    detuned.clear();
+    auto bend = [this, offset] (int c, int pos)
+    {
+        detuned.addEvent (juce::MidiMessage::pitchWheel (c + 1, juce::jlimit (0, 16383, wheel[(size_t) c] + offset)), pos);
+        bentCh[(size_t) c] = offset != 0;
+    };
+    // a new amount reaches held notes straight away; going back to zero restores the wheel
+    for (int c = 0; changed && c < 16; ++c)
+        if (bentCh[(size_t) c] || (offset != 0 && usedCh[(size_t) c]))
+            bend (c, 0);
+
+    for (const auto meta : out)
+    {
+        const auto m = meta.getMessage();
+        const int c = m.getChannel() - 1; // -1 for system messages
+        if (c >= 0 && m.isPitchWheel())
+        {
+            wheel[(size_t) c] = m.getPitchWheelValue();
+            bend (c, meta.samplePosition);
+            continue;
+        }
+        if (c >= 0 && m.isNoteOn())
+        {
+            usedCh[(size_t) c] = true;
+            // sent before every note so an instrument loaded later still gets it
+            if (offset != 0) bend (c, meta.samplePosition);
+        }
+        detuned.addEvent (m, meta.samplePosition);
+    }
+    out.swapWith (detuned);
 }
 
 

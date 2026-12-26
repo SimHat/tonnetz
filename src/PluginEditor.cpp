@@ -42,6 +42,12 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
     addAndMakeVisible (warning);
     addAndMakeVisible (snapIn);
     addAndMakeVisible (darkBox);
+    for (auto* c : std::initializer_list<juce::Component*> { &detune, &bendRange, &detuneLabel, &bendLabel })
+        addAndMakeVisible (c);
+    for (int i = 1; i <= 48; ++i) bendRange.addItem (juce::String::fromUTF8 ("\xC2\xB1") + juce::String (i), i);
+    detune.setDoubleClickReturnValue (true, 0.0);
+    detune.setTooltip ("Shifts everything the plugin sends, using pitch bend. Double-click to reset");
+    bendRange.setTooltip ("Set this to the pitch bend range of the instrument you are playing");
     for (auto* b : { &arpBox, &strumBox })
     {
         addAndMakeVisible (*b);
@@ -160,7 +166,12 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
 
 void TonnetzEditor::Content::applyColours()
 {
-    for (auto* l : { &keyLabel, &scaleLabel, &leftScaleLabel, &rightScaleLabel, &chordTypeLabel, &arpRateLabel, &strumSpeedLabel }) styleLabel (*l);
+    for (auto* l : { &keyLabel, &scaleLabel, &leftScaleLabel, &rightScaleLabel, &chordTypeLabel, &arpRateLabel, &strumSpeedLabel, &detuneLabel, &bendLabel }) styleLabel (*l);
+    detune.setColour (juce::Slider::textBoxTextColourId, style::ink);
+    detune.setColour (juce::Slider::textBoxOutlineColourId, style::grey);
+    detune.setColour (juce::Slider::thumbColourId, style::ink);
+    detune.setColour (juce::Slider::trackColourId, style::grey);
+    detune.setColour (juce::Slider::backgroundColourId, style::hover);
     for (auto* b : { &traceBox, &snapIn, &zonesBox, &leftBox, &rightBox, &voiceBox, &darkBox, &arpBox, &strumBox })
     {
         b->setColour (juce::ToggleButton::textColourId, style::ink);
@@ -230,6 +241,8 @@ void TonnetzEditor::Content::resized()
     strumOct.setBounds (946, ya, 110, h);
     keyboard.setBounds (20, 860, 1140, 96);
     darkBox.setBounds (1040, 674, 120, 26);
+    detuneLabel.setBounds (880, 130, 260, 22);  detune.setBounds (880, 154, 260, 26);
+    bendLabel.setBounds (880, 190, 140, 26);    bendRange.setBounds (1030, 190, 90, 26);
 }
 
 void TonnetzEditor::Content::paint (juce::Graphics& g)
@@ -289,6 +302,8 @@ TonnetzEditor::TonnetzEditor (TonnetzProcessor& p)
     rightModeAtt = std::make_unique<ComboAtt> (a, ids::rightMode, content.rightMode);
     chordTypeAtt = std::make_unique<ComboAtt> (a, ids::chordType, content.chordTypeBox);
     darkAtt = std::make_unique<ButtonAtt> (a, ids::dark, content.darkBox);
+    detuneAtt = std::make_unique<SliderAtt> (a, ids::detune, content.detune);
+    bendRangeAtt = std::make_unique<ComboAtt> (a, ids::bendRange, content.bendRange);
     traceAtt = std::make_unique<ButtonAtt> (a, ids::trace, content.traceBox);
     keyAtt = std::make_unique<ComboAtt> (a, ids::scaleRoot, content.keyBox);
     arpAtt = std::make_unique<ButtonAtt> (a, ids::arpOn, content.arpBox);
@@ -400,5 +415,5 @@ void TonnetzEditor::timerCallback()
     std::vector<int> pitches;
     for (int p = 0; p < 128; ++p) if (sounding[(size_t) p]) pitches.push_back (p);
     auto name = juce::String::fromUTF8 (tn::describeChord (pitches).c_str());
-    if (name != content.chord) { content.chord = name; content.repaint (juce::Rectangle<int> (860, 330, 300, 32)); }
+    if (name != content.chord) { content.chord = name; content.repaint (juce::Rectangle<int> (860, 40, 300, 56)); }
 }
