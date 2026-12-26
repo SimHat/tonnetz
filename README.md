@@ -17,7 +17,7 @@ of its own.
 
 1. Download this repository and quit your DAW.
 2. Copy the whole `dist/Tonnetz Chords.vst3` folder to `C:\Program Files\Common Files\VST3\` (needs admin).
-3. Start your DAW and rescan plugins. In FL Studio: *Options > Manage plugins > Find installed plugins*.
+3. Start your DAW and rescan plugins.
 
 ### macOS
 
@@ -25,47 +25,11 @@ See **[docs/INSTALL-macOS.md](docs/INSTALL-macOS.md)** for the manual install.
 
 ## Setup
 
-The plugin is an **instrument** with MIDI in and out. Your keyboard plays *it*, and it plays your synth.
+The plugin is an **instrument** with MIDI in and out. Send your keyboard to it, and route its MIDI output to the
+instrument you want to hear. How to do that depends on your DAW, so check its documentation for routing MIDI from a
+plugin. (Ableton Live cannot route a VST3 plugin's MIDI output to another track.)
 
-### FL Studio with a third-party synth
-
-1. Add **Tonnetz Chords** to the Channel rack, then add the synth you want to hear as a second channel.
-2. In the Tonnetz Chords window, click the **gear icon** (top left), and in the VST wrapper settings set the MIDI
-   **Output port** to a free number, for example **1**.
-3. In the synth's wrapper settings, set the MIDI **Input port** to the same number.
-4. Enable your keyboard under *Options > MIDI settings > Input*.
-5. Keep the **Tonnetz Chords channel selected** in the Channel rack, because the keyboard plays the selected channel.
-
-### FL Studio with a native synth (FLEX, Sytrus, Harmor...)
-
-Native FL plugins have no input port setting. Add **Patcher**, put Tonnetz Chords and the synth inside it, and wire
-the Tonnetz Chords MIDI output to the synth.
-
-### Other DAWs
-
-* **Reaper:** put the plugin on a track and add a *MIDI only* send to the instrument track.
-* **Bitwig / Cubase:** put it on a track and set the instrument track's MIDI input to the plugin's output.
-* **Ableton Live:** Live cannot route a VST3 plugin's MIDI output to another track, so this build can't drive
-  other instruments there.
-
-FL Studio with Patcher is the setup that has been tested. Please report how the other routes work for you.
-
-### A different instrument for each hand
-
-1. Switch on **Hand zones**. In the **Hands** panel set the left hand to **Ch 1** and the right hand to **Ch 2**.
-2. **FL Studio:** in Patcher, wire Tonnetz Chords into a **VFX Color Mapper** (FL calls MIDI channels note *colors*),
-   then wire its color 1 output to one instrument and its color 2 output to the other. Don't leave a direct wire from
-   Tonnetz Chords to either instrument. The **MIDI Out** plugin does not work for this, because it doesn't filter by
-   channel.
-3. **Other DAWs:** set each instrument to listen to only its own channel.
-
-If you can't separate the channels, use two copies of Tonnetz Chords instead: switch the right hand off in one and the
-left hand off in the other, and wire each to its own instrument.
-
-### Recording a progression
-
-Record on the track or channel that receives the plugin's MIDI, so you capture the chords rather than the keys
-you pressed.
+With **Hand zones** on, each hand can send on its own MIDI channel, so the two can drive different instruments.
 
 ## Using the plugin
 
@@ -97,25 +61,15 @@ Switch on **Arpeggiator** or **Strum** in the **Motion** panel and choose which 
 
 ### Controlling it from hardware
 
-The settings are automatable, so you can put them on knobs or faders. The brackets are **Left keys from** and
+The settings are automatable, so your DAW can assign them to knobs or faders. The brackets are **Left keys from** and
 **Right keys from**, and the bars are **Left plays from** and **Right plays from**.
-
-**FL Studio, plugin on its own channel:** use *Link to controller* on the setting.
-
-**FL Studio, inside Patcher:**
-
-1. On the Patcher map, right-click **Tonnetz Chords**, open **Activate** and turn on the settings you want. Each one
-   adds a connection point to the module.
-2. On the **Surface** tab, add a knob or slider for each.
-3. Back on the map, wire each Surface control to its connection point.
-4. Right-click the Surface control, choose **Link to controller** and move your hardware knob.
 
 ### If something is wrong
 
 | Problem | Check |
 |---|---|
-| No sound | The plugin is silent by design. In FL, check that an **Output port** is set in the Tonnetz Chords wrapper settings, then the port numbers or Patcher wiring |
-| Keyboard does nothing | The Tonnetz Chords channel is selected, and something is enabled (**Re-snap**) |
+| No sound | The plugin is silent by design. Check that your DAW routes the plugin's MIDI output to an instrument |
+| Keyboard does nothing | Your keyboard is sent to Tonnetz Chords, and something is enabled (**Re-snap**) |
 | Some keys do nothing | With Hand zones on, keys outside both brackets are ignored |
 | Clicking does nothing | That element is disabled; right-click it first |
 | A note is stuck | Use your DAW's panic button or stop the transport |
@@ -163,7 +117,7 @@ The strip at the bottom is a keyboard (C-1 to B6) for small controllers. Switch 
   C, E and G# gives an augmented chord on each. Triangles you enabled by hand are playable, so
   right-clicking a triangle adds a chord and right-clicking it again removes it. If both triangles of a root are
   enabled, **Prefer: Major first / Minor first** decides.
-* **Chord colour and richness** (the in the **Chord** panel on the left): *Colour* reshapes the
+* **Chord colour and richness** (in the **Chord** panel on the left): *Colour* reshapes the
   chord - **Floaty** (suspended), **Tense** (diminished), **Dreamy** (augmented) or **Plain** (the Tonnetz triangle).
   *Richness* stacks more notes on top - **Triad**, **+ 7th**, **+ 9th**, **+ 11th**, **+ 13th**. The extra notes are
   taken from your enabled notes, so the chords stay inside the scale you picked (G + 7th in C major is G7, C + 7th is
@@ -190,7 +144,6 @@ Both work on notes from your keyboard, not on clicks in the lattice.
   Moving the bar while a chord is held re-triggers it as the bar slides over the notes (the lowest note moves to the top when the bar's left edge passes it), and the held chord keeps its root.
   In Notes or Root mode a held note keeps its name and jumps an octave as the bar passes it. Nothing retriggers if the sounding notes don't change.
   With Smooth voicing on, a newly pressed chord stays close to the previous one rather than inside the bar; dragging the bar still moves held chords.
-* All of these are automatable parameters (the bars are *Left plays from* / *Right plays from*), so in FL Studio you can link them to a knob or fader on your controller.
 
 ### Other controls
 
