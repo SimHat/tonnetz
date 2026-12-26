@@ -11,7 +11,10 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-15
+    # The arm64 macos-15 pool has been capacity-blocked since Nov 2026 (jobs queue ~15 min then
+    # cancel with no runner). Build on the Intel macos-15-intel pool instead; the output is still
+    # universal (CMAKE_OSX_ARCHITECTURES=arm64;x86_64).
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
