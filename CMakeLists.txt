@@ -43,7 +43,6 @@ set(TONNETZ_PLUGIN_SOURCES
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/TonnetzView.cpp
-    src/SelectorBar.cpp
     src/InfoPanel.cpp
     src/KeyboardView.cpp)
 

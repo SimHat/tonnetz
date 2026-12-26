@@ -32,7 +32,7 @@ void InfoPanel::setDual (bool d)
 float InfoPanel::scale() const
 {
     auto* p = getParentComponent();
-    return p ? (float) p->getWidth() / 1000.0f : 1.0f;
+    return p ? 0.82f : 1.0f;
 }
 
 juce::Rectangle<float> InfoPanel::buttonRect() const

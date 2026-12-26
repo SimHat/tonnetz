@@ -130,7 +130,7 @@ void TonnetzView::paint (juce::Graphics& g)
     en = proc.getEnabledSnapshot();
 
     juce::Path clip;
-    clip.addRoundedRectangle (0.0f, 0.0f, (float) getWidth(), (float) getHeight(), 6.0f, 6.0f, true, true, false, false);
+    clip.addRoundedRectangle (0.0f, 0.0f, (float) getWidth(), (float) getHeight(), 12.0f, 12.0f, true, true, true, true);
     g.setColour (style::bg);
     g.fillPath (clip);
 
@@ -142,7 +142,7 @@ void TonnetzView::paint (juce::Graphics& g)
         if (dual) paintChicken (g, nodes); else paintTonnetz (g, nodes);
     }
 
-    g.setColour (style::ink);
+    g.setColour (style::line);
     g.strokePath (clip, juce::PathStrokeType (juce::jmax (1.0f, S * 0.5f)));
 }
 

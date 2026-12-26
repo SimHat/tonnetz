@@ -10,7 +10,8 @@ namespace style
 // Theme colours. They are plain globals so every view picks the current theme up when it repaints;
 // call setDark() and then repaint. Dark is the default.
 inline juce::Colour bg, ink, grey, hover, enabledStroke, enabledText, enabledFill, disabledStroke, disabledText,
-                    visitedNode, visitedChord, keyWhite, keyBlack;
+                    visitedNode, visitedChord, keyWhite, keyBlack,
+                    panel, line, dim, accent, onAccent; // window chrome
 inline bool isDark = true;
 
 inline void setDark (bool dark)
@@ -18,7 +19,12 @@ inline void setDark (bool dark)
     isDark = dark;
     if (dark)
     {
-        bg = juce::Colour (0xff1b1b22);             // window and idle fills
+        bg = juce::Colour (0xff17181d);             // window and idle fills
+        panel = juce::Colour (0xff21232a);
+        line = juce::Colour (0xff353844);
+        dim = juce::Colour (0xffa3a7b5);
+        accent = juce::Colour (0xff8ea2ff);
+        onAccent = juce::Colour (0xff17181d);
         ink = juce::Colour (0xffe8e8f0);            // main text / selected stroke
         grey = juce::Colour (0xff8a8a9c);           // idle lattice strokes
         hover = juce::Colour (0xff4a4a62);          // active chord fill, slider tracks
@@ -35,6 +41,11 @@ inline void setDark (bool dark)
     else
     {
         bg = juce::Colours::white;
+        panel = juce::Colour (0xfff3f4f8);
+        line = juce::Colour (0xffd3d5df);
+        dim = juce::Colour (0xff5f6372);
+        accent = juce::Colour (0xff4154c4);
+        onAccent = juce::Colours::white;
         ink = juce::Colour (0xff323248);            // #323248 main text / selected stroke
         grey = juce::Colour (0xffaaaaaa);           // #aaa lattice strokes and idle text
         hover = juce::Colour (0xffcccccc);          // #ccc

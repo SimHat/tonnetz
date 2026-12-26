@@ -10,7 +10,6 @@ src/TonnetzCore.h              pure C++: lattice geometry, pitch mapping, chords
 src/PluginProcessor.*          MIDI engine and parameters
 src/PluginEditor.*             window layout and controls
 src/TonnetzView.*              lattice and chicken-wire drawing, hit testing
-src/SelectorBar.*              interval-set buttons and Dual
 src/InfoPanel.*                the Info overlay
 src/KeyboardView.*             keyboard, hand brackets and bars
 tests/core_tests.cpp           unit tests for TonnetzCore.h

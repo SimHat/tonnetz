@@ -4,40 +4,99 @@
 
 namespace
 {
-void setParam (juce::AudioProcessorValueTreeState& apvts, const char* id, float plain)
-{
-    if (auto* p = apvts.getParameter (id))
-    {
-        p->beginChangeGesture();
-        p->setValueNotifyingHost (p->convertTo0to1 (plain));
-        p->endChangeGesture();
-    }
-}
-
-void styleSlider (juce::Slider& s)
-{
-    s.setSliderStyle (juce::Slider::LinearBar);
-    s.setTextBoxStyle (juce::Slider::TextBoxLeft, true, 100, 20); // bar sliders draw their value over the bar
-    s.setColour (juce::Slider::trackColourId, style::hover);
-    s.setColour (juce::Slider::backgroundColourId, style::bg);
-    s.setColour (juce::Slider::textBoxTextColourId, style::ink);
-    s.setColour (juce::Slider::textBoxOutlineColourId, style::ink);
-}
-
 void styleLabel (juce::Label& l)
 {
-    l.setColour (juce::Label::textColourId, style::ink);
-    l.setJustificationType (juce::Justification::centredRight);
-    l.setFont (style::font (14.0f));
+    l.setColour (juce::Label::textColourId, style::dim);
+    l.setJustificationType (juce::Justification::centredLeft);
+    l.setBorderSize ({});
+    l.setFont (style::font (12.0f));
+}
+
+// Panel cards of the three-column layout
+const juce::Rectangle<int> chordCard { 16, 58, 250, 316 }, tuningCard { 16, 386, 250, 112 },
+                           handsCard { 894, 58, 270, 324 }, motionCard { 894, 394, 270, 194 },
+                           chordNameArea { 28, 90, 226, 52 };
+
+void chip (juce::Graphics& g, juce::Rectangle<float> r, bool on, bool over, bool enabled)
+{
+    auto fill = on ? style::accent : style::panel;
+    if (over && enabled) fill = fill.interpolatedWith (style::ink, 0.08f);
+    g.setColour (fill.withMultipliedAlpha (enabled ? 1.0f : 0.5f));
+    g.fillRoundedRectangle (r, 7.0f);
+    g.setColour ((on ? style::accent : style::line).withMultipliedAlpha (enabled ? 1.0f : 0.5f));
+    g.drawRoundedRectangle (r.reduced (0.5f), 7.0f, 1.0f);
 }
 }
+
+// ---------------------------------------------------------------------------------------------
+void ChipLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool)
+{
+    chip (g, b.getLocalBounds().toFloat(), b.getToggleState(), over, b.isEnabled());
+}
+
+void ChipLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool, bool)
+{
+    g.setColour ((b.getToggleState() ? style::onAccent : style::ink).withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
+    g.setFont (style::font (12.0f, juce::Font::bold));
+    g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (2, 0), juce::Justification::centred, 1);
+}
+
+void ChipLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool over, bool)
+{
+    const bool on = b.getToggleState();
+    chip (g, b.getLocalBounds().toFloat(), on, over, b.isEnabled());
+    const auto colour = (on ? style::onAccent : style::ink).withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f);
+    const auto f = style::font (12.0f, juce::Font::bold);
+    const float tw = f.getStringWidthFloat (b.getButtonText()), dot = 7.0f, gap = 6.0f;
+    const float x = ((float) b.getWidth() - (dot + gap + tw)) * 0.5f;
+    const juce::Rectangle<float> d (x, ((float) b.getHeight() - dot) * 0.5f, dot, dot);
+    g.setColour (colour);
+    if (on) g.fillEllipse (d); else g.drawEllipse (d.reduced (0.5f), 1.0f);
+    g.setFont (f);
+    g.drawText (b.getButtonText(), juce::Rectangle<float> (x + dot + gap, 0.0f, tw + 2.0f, (float) b.getHeight()),
+                juce::Justification::centredLeft, false);
+}
+
+void ChipLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box)
+{
+    const float alpha = box.isEnabled() ? 1.0f : 0.45f;
+    const juce::Rectangle<float> r (0.0f, 0.0f, (float) w, (float) h);
+    g.setColour (style::bg);
+    g.fillRoundedRectangle (r, 7.0f);
+    g.setColour (style::line.withMultipliedAlpha (alpha));
+    g.drawRoundedRectangle (r.reduced (0.5f), 7.0f, 1.0f);
+    juce::Path chevron;
+    const float cx = (float) w - 12.0f, cy = (float) h * 0.5f;
+    chevron.startNewSubPath (cx - 4.0f, cy - 2.0f);
+    chevron.lineTo (cx, cy + 2.0f);
+    chevron.lineTo (cx + 4.0f, cy - 2.0f);
+    g.setColour (style::dim.withMultipliedAlpha (alpha));
+    g.strokePath (chevron, juce::PathStrokeType (1.5f));
+}
+
+void ChipLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
+{
+    label.setBounds (5, 1, box.getWidth() - 25, box.getHeight() - 2);
+    label.setFont (getComboBoxFont (box));
+}
+
+juce::Font ChipLookAndFeel::getComboBoxFont (juce::ComboBox&) { return style::font (12.0f); }
 
 // ---------------------------------------------------------------------------------------------
 TonnetzEditor::Content::Content (TonnetzProcessor& p)
     : proc (p), view (p), keyboard (p)
 {
     addAndMakeVisible (view);
-    addAndMakeVisible (selector);
+    addAndMakeVisible (tonnetzBox);
+    addAndMakeVisible (dualBox);
+    {
+        int i = 1;
+        for (auto& iv : tn::tonnetze())
+            tonnetzBox.addItem (juce::String (iv[0]) + ", " + juce::String (iv[1]) + ", " + juce::String (iv[2]), i++);
+    }
+    tonnetzBox.setTooltip ("Interval set of the lattice");
+    keyBox.setTooltip ("Key");
+    scaleBox.setTooltip ("Scale");
     addAndMakeVisible (traceBox);
     addAndMakeVisible (warning);
     addAndMakeVisible (snapIn);
@@ -48,12 +107,7 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
     detune.setDoubleClickReturnValue (true, 0.0);
     detune.setTooltip ("Shifts everything the plugin sends, using pitch bend. Double-click to reset");
     bendRange.setTooltip ("Set this to the pitch bend range of the instrument you are playing");
-    for (auto* b : { &arpBox, &strumBox })
-    {
-        addAndMakeVisible (*b);
-        b->setColour (juce::ToggleButton::textColourId, style::ink);
-        b->setColour (juce::ToggleButton::tickColourId, style::ink);
-    }
+    for (auto* b : { &arpBox, &strumBox }) addAndMakeVisible (*b);
     for (auto* c : { &arpTarget, &strumTarget })
     {
         addAndMakeVisible (*c);
@@ -62,27 +116,17 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
         c->addItem ("Right hand", 3);
     }
     for (auto* c : { &arpMode, &arpRate, &strumSpeed, &strumOct }) addAndMakeVisible (*c);
-    for (auto* l : { &arpRateLabel, &strumSpeedLabel }) { addAndMakeVisible (*l); styleLabel (*l); }
     arpMode.addItem ("Up", 1);  arpMode.addItem ("Down", 2);  arpMode.addItem ("Up/Down", 3);  arpMode.addItem ("Random", 4);
     arpRate.addItem ("1/4", 1); arpRate.addItem ("1/8", 2);   arpRate.addItem ("1/16", 3);
-    strumSpeed.addItem ("1 (fastest)", 1); strumSpeed.addItem ("2", 2); strumSpeed.addItem ("3", 3);
-    strumSpeed.addItem ("4", 4);           strumSpeed.addItem ("5 (slowest)", 5);
+    strumSpeed.addItem ("Speed 1 (fast)", 1); strumSpeed.addItem ("Speed 2", 2); strumSpeed.addItem ("Speed 3", 3);
+    strumSpeed.addItem ("Speed 4", 4);        strumSpeed.addItem ("Speed 5 (slow)", 5);
     strumOct.addItem ("1 octave", 1); strumOct.addItem ("2 octaves", 2);
     arpBox.setTooltip ("Plays the held notes one at a time, in time with the host tempo");
     strumBox.setTooltip ("Spreads the notes of each chord low to high instead of playing them together");
     addAndMakeVisible (keyboard);
-    for (auto* b : { &zonesBox, &leftBox, &rightBox, &voiceBox })
-    {
-        addAndMakeVisible (*b);
-        b->setColour (juce::ToggleButton::textColourId, style::ink);
-        b->setColour (juce::ToggleButton::tickColourId, style::ink);
-    }
-    addAndMakeVisible (leftMode);
-    addAndMakeVisible (rightMode);
+    for (auto* b : { &zonesBox, &leftBox, &rightBox, &voiceBox }) addAndMakeVisible (*b);
     addAndMakeVisible (chordTypeBox);
     addAndMakeVisible (chordTypeLabel);
-    addAndMakeVisible (colourLabel);
-    addAndMakeVisible (richLabel);
     {
         auto setParam = [this] (const char* id, int v)
         {
@@ -106,7 +150,7 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
             b.onClick = [setParam, i] { setParam (ids::chordColour, i); };
             addAndMakeVisible (b);
         }
-        const char* richNames[5] = { "Triad", "+ 7th", "+ 9th", "+ 11th", "+ 13th" };
+        const char* richNames[5] = { "Triad", "7th", "9th", "11th", "13th" };
         const char* richTips[5] = { "Three notes", "Adds a 7th: smoother and jazzier", "Adds a 9th: lush", "Adds an 11th: open",
                                     "Adds a 13th: the fullest" };
         for (int i = 0; i < 5; ++i)
@@ -119,20 +163,26 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
             b.onClick = [setParam, i] { setParam (ids::richness, i); };
             addAndMakeVisible (b);
         }
+        const char* modeNames[3] = { "Notes", "Chord", "Root" };
+        const char* modeTips[3] = { "Each key plays one note of the scale", "One key plays a whole chord", "One key plays the chord's root" };
+        for (int hand = 0; hand < 2; ++hand)
+            for (int i = 0; i < 3; ++i)
+            {
+                auto& b = modeBtns[(size_t) hand][(size_t) i];
+                b.setButtonText (modeNames[i]);
+                b.setTooltip (modeTips[i]);
+                b.setRadioGroupId (103 + hand);
+                b.setClickingTogglesState (true);
+                b.onClick = [setParam, hand, i] { setParam (hand == 0 ? ids::leftMode : ids::rightMode, i); };
+                addAndMakeVisible (b);
+            }
     }
     styleLabel (chordTypeLabel);
-    for (auto* c : { &leftMode, &rightMode })
-    {
-        c->addItem ("Notes", 1);
-        c->addItem ("Chord", 2);
-        c->addItem ("Root only", 3);
-    }
-    chordTypeBox.addItem ("Major-type first", 1);
-    chordTypeBox.addItem ("Minor-type first", 2);
-    for (auto* l : { &keyLabel, &scaleLabel }) { addAndMakeVisible (*l); styleLabel (*l); }
+    for (auto* l : { &detuneLabel, &bendLabel }) styleLabel (*l);
+    chordTypeBox.addItem ("Major first", 1);
+    chordTypeBox.addItem ("Minor first", 2);
     addAndMakeVisible (keyBox);
     addAndMakeVisible (scaleBox);
-    for (auto* l : { &leftScaleLabel, &rightScaleLabel }) { addAndMakeVisible (*l); styleLabel (*l); }
     for (auto* b : { &leftKeyBox, &rightKeyBox })
     {
         for (int k = 0; k < 12; ++k) b->addItem (tn::keyName (k), k + 1);
@@ -159,36 +209,13 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
     warning.setFont (style::font (15.0f, juce::Font::italic));
 
     addAndMakeVisible (reset);
-    for (auto* b : { &traceBox, &snapIn })
-        b->setColour (juce::ToggleButton::textColourId, style::ink), b->setColour (juce::ToggleButton::tickColourId, style::ink);
-
 }
 
 void TonnetzEditor::Content::applyColours()
 {
-    for (auto* l : { &keyLabel, &scaleLabel, &leftScaleLabel, &rightScaleLabel, &chordTypeLabel, &arpRateLabel, &strumSpeedLabel, &detuneLabel, &bendLabel }) styleLabel (*l);
-    detune.setColour (juce::Slider::textBoxTextColourId, style::ink);
-    detune.setColour (juce::Slider::textBoxOutlineColourId, style::grey);
-    detune.setColour (juce::Slider::thumbColourId, style::ink);
-    detune.setColour (juce::Slider::trackColourId, style::grey);
-    detune.setColour (juce::Slider::backgroundColourId, style::hover);
-    for (auto* b : { &traceBox, &snapIn, &zonesBox, &leftBox, &rightBox, &voiceBox, &darkBox, &arpBox, &strumBox })
-    {
-        b->setColour (juce::ToggleButton::textColourId, style::ink);
-        b->setColour (juce::ToggleButton::tickColourId, style::ink);
-        b->setColour (juce::ToggleButton::tickDisabledColourId, style::ink);
-    }
-    warning.setColour (juce::Label::textColourId, style::grey);
-    styleLabel (colourLabel);
-    styleLabel (richLabel);
-    for (auto* b : { &colourBtns[0], &colourBtns[1], &colourBtns[2], &colourBtns[3],
-                     &richBtns[0], &richBtns[1], &richBtns[2], &richBtns[3], &richBtns[4] })
-    {
-        b->setColour (juce::TextButton::buttonColourId, style::bg);
-        b->setColour (juce::TextButton::buttonOnColourId, style::hover);
-        b->setColour (juce::TextButton::textColourOffId, style::ink);
-        b->setColour (juce::TextButton::textColourOnId, style::ink);
-    }
+    for (auto* l : { &chordTypeLabel, &detuneLabel, &bendLabel }) styleLabel (*l);
+    warning.setColour (juce::Label::textColourId, style::ink);
+    warning.setColour (juce::Label::backgroundColourId, style::panel); // it sits on top of the lattice
 }
 
 void TonnetzEditor::Content::syncChips()
@@ -197,89 +224,135 @@ void TonnetzEditor::Content::syncChips()
     const int r = (int) std::lround (*proc.apvts.getRawParameterValue (ids::richness));
     for (int i = 0; i < 4; ++i) colourBtns[(size_t) i].setToggleState (i == c, juce::dontSendNotification);
     for (int i = 0; i < 5; ++i) richBtns[(size_t) i].setToggleState (i == r, juce::dontSendNotification);
+    for (int hand = 0; hand < 2; ++hand)
+    {
+        const int m = (int) std::lround (*proc.apvts.getRawParameterValue (hand == 0 ? ids::leftMode : ids::rightMode));
+        for (int i = 0; i < 3; ++i) modeBtns[(size_t) hand][(size_t) i].setToggleState (i == m, juce::dontSendNotification);
+    }
 }
 
 void TonnetzEditor::Content::resized()
 {
-    view.setBounds (20, 30, 820, 492);
-    selector.setBounds (20, 522, 820, 56);
-    traceBox.setBounds (20, 582, 330, 24);
-    snapIn.setBounds (360, 582, 330, 24);
-    reset.setBounds (740, 584, 100, 22);
-    warning.setBounds (20, 608, 820, 24);
+    const int h = 30;
 
+    // top bar: scale on the left, lattice view options on the right
+    keyBox.setBounds (170, 14, 70, h);
+    scaleBox.setBounds (246, 14, 166, h);
+    resnap.setBounds (418, 14, 74, h);
+    enableAll.setBounds (498, 14, 82, h);
+    clearAll.setBounds (586, 14, 76, h);
+    tonnetzBox.setBounds (772, 14, 94, h);
+    dualBox.setBounds (872, 14, 64, h);
+    traceBox.setBounds (942, 14, 68, h);
+    reset.setBounds (1016, 14, 80, h);
+    darkBox.setBounds (1102, 14, 62, h);
 
-    const int ys = 634;
-    keyLabel.setBounds (14, ys, 44, 26);      keyBox.setBounds (62, ys, 110, 26);
-    scaleLabel.setBounds (180, ys, 56, 26);   scaleBox.setBounds (240, ys, 190, 26);
-    const int yl = 674;
-    leftScaleLabel.setBounds (14, yl, 76, 26);    leftKeyBox.setBounds (94, yl, 90, 26);    leftScaleBox.setBounds (188, yl, 172, 26);
-    rightScaleLabel.setBounds (380, yl, 84, 26);  rightKeyBox.setBounds (468, yl, 90, 26);  rightScaleBox.setBounds (562, yl, 172, 26);
-    resnap.setBounds (446, ys, 90, 26);       enableAll.setBounds (542, ys, 100, 26);
-    clearAll.setBounds (648, ys, 90, 26);
+    view.setBounds (278, 58, 604, 660);
+    warning.setBounds (290, 684, 580, 26);
+    keyboard.setBounds (16, 730, 1148, 110);
 
-    const int y1 = 674, y2 = 708, h = 26;
+    // chord card
+    for (int i = 0; i < 4; ++i)
+        colourBtns[(size_t) i].setBounds (28 + (i % 2) * 116, 150 + (i / 2) * 38, 110, h);
+    for (int i = 0; i < 5; ++i) richBtns[(size_t) i].setBounds (28 + i * 46, 252, 42, h);
+    chordTypeLabel.setBounds (28, 294, 50, h);  chordTypeBox.setBounds (84, 294, 170, h);
+    voiceBox.setBounds (28, 332, 140, h);
 
-    // hand zones row and keyboard strip
-    const int yh = 746;
-    zonesBox.setBounds (20, yh, 110, h);
-    leftBox.setBounds (140, yh, 66, h);   leftMode.setBounds (208, yh, 110, h);
-    rightBox.setBounds (330, yh, 74, h);  rightMode.setBounds (406, yh, 110, h);
-    chordTypeLabel.setBounds (524, yh, 66, h);  chordTypeBox.setBounds (594, yh, 150, h);
-    voiceBox.setBounds (760, yh, 160, h);
-    const int yc = 782, hc = 28;
-    colourLabel.setBounds (14, yc, 104, hc);
-    for (int i = 0; i < 4; ++i) colourBtns[(size_t) i].setBounds (122 + i * 106, yc, 104, hc);
-    richLabel.setBounds (560, yc, 80, hc);
-    for (int i = 0; i < 5; ++i) richBtns[(size_t) i].setBounds (646 + i * 102, yc, 100, hc);
-    const int ya = 820;
-    arpBox.setBounds (20, ya, 112, h);        arpTarget.setBounds (136, ya, 108, h);
-    arpMode.setBounds (252, ya, 100, h);      arpRateLabel.setBounds (356, ya, 44, h);
-    arpRate.setBounds (404, ya, 74, h);
-    strumBox.setBounds (570, ya, 76, h);      strumTarget.setBounds (650, ya, 108, h);
-    strumSpeedLabel.setBounds (762, ya, 52, h);  strumSpeed.setBounds (818, ya, 120, h);
-    strumOct.setBounds (946, ya, 110, h);
-    keyboard.setBounds (20, 860, 1140, 96);
-    darkBox.setBounds (1040, 674, 120, 26);
-    detuneLabel.setBounds (880, 130, 260, 22);  detune.setBounds (880, 154, 260, 26);
-    bendLabel.setBounds (880, 190, 140, 26);    bendRange.setBounds (1030, 190, 90, 26);
+    // tuning card
+    detuneLabel.setBounds (28, 418, 50, 26);  detune.setBounds (78, 418, 176, 26);
+    bendLabel.setBounds (28, 456, 120, h);    bendRange.setBounds (164, 456, 90, h);
+
+    // hands card
+    zonesBox.setBounds (1038, 66, 114, h);
+    for (int hand = 0; hand < 2; ++hand)
+    {
+        const int y = hand == 0 ? 104 : 226;
+        (hand == 0 ? leftBox : rightBox).setBounds (1094, y, 58, 26);
+        for (int i = 0; i < 3; ++i) modeBtns[(size_t) hand][(size_t) i].setBounds (906 + i * 83, y + 34, 80, h);
+        (hand == 0 ? leftScaleBox : rightScaleBox).setBounds (906, y + 70, 170, h);
+        (hand == 0 ? leftKeyBox : rightKeyBox).setBounds (1082, y + 70, 70, h);
+    }
+    snapIn.setBounds (906, 340, 200, h);
+
+    // motion card
+    arpBox.setBounds (906, 428, 118, h);      arpTarget.setBounds (1030, 428, 122, h);
+    arpMode.setBounds (906, 464, 120, h);     arpRate.setBounds (1032, 464, 120, h);
+    strumBox.setBounds (906, 508, 118, h);    strumTarget.setBounds (1030, 508, 122, h);
+    strumSpeed.setBounds (906, 544, 128, h);  strumOct.setBounds (1040, 544, 112, h);
 }
 
 void TonnetzEditor::Content::paint (juce::Graphics& g)
 {
     g.fillAll (style::bg);
 
-    // the rainbow strip from the site's header
-    static const juce::uint32 stripe[12] = { 0xffb30469, 0xff822b9b, 0xff5053cd, 0xff1f7aff, 0xff258dab, 0xff2ba058,
-                                             0xff31b304, 0xff76a90d, 0xffe6bd00, 0xffff941f, 0xffe66438, 0xffcc3450 };
-    const float w = (float) getWidth() / 12.0f;
-    for (int i = 0; i < 12; ++i)
+    g.setColour (style::ink);
+    g.setFont (style::font (16.0f, juce::Font::bold));
+    g.drawText ("Tonnetz Chords", juce::Rectangle<int> (16, 14, 150, 30), juce::Justification::centredLeft, false);
+
+    for (auto& card : { chordCard, tuningCard, handsCard, motionCard })
     {
-        g.setColour (juce::Colour (stripe[i]));
-        g.fillRect (juce::Rectangle<float> (i * w, 0, w + 1.0f, 14.0f));
+        g.setColour (style::panel);
+        g.fillRoundedRectangle (card.toFloat(), 12.0f);
+        g.setColour (style::line);
+        g.drawRoundedRectangle (card.toFloat().reduced (0.5f), 12.0f, 1.0f);
     }
 
-    style::drawRichLabel (g, chord, juce::Rectangle<float> (860, 40, 300, 56), style::font (38.0f, juce::Font::bold), style::ink);
+    auto caption = [&g] (const char* text, int x, int y)
+    {
+        g.setColour (style::dim);
+        g.setFont (style::font (11.0f, juce::Font::bold));
+        g.drawText (text, juce::Rectangle<int> (x, y, 120, 16), juce::Justification::centredLeft, false);
+    };
+    caption ("CHORD", 28, 70);
+    caption ("RICHNESS", 28, 230);
+    caption ("TUNING", 28, 396);
+    caption ("HANDS", 906, 72);
+    caption ("MOTION", 906, 406);
+
+    // the hand names, with the same colours as their keyboard brackets
+    for (int hand = 0; hand < 2; ++hand)
+    {
+        const int y = hand == 0 ? 104 : 226;
+        g.setColour (juce::Colour (hand == 0 ? 0xffff8a3d : 0xfff2c53d));
+        g.fillEllipse (906.0f, (float) y + 8.0f, 10.0f, 10.0f);
+        g.setColour (style::ink);
+        g.setFont (style::font (13.0f, juce::Font::bold));
+        g.drawText (hand == 0 ? "Left hand" : "Right hand", juce::Rectangle<int> (924, y, 150, 26), juce::Justification::centredLeft, false);
+    }
+    g.setColour (style::line);
+    g.fillRect (906, 216, 246, 1);
+
+    if (chord.isEmpty()) // nothing sounding: keep the space from looking broken
+    {
+        g.setColour (style::line);
+        g.fillRoundedRectangle ((float) chordNameArea.getX(), (float) chordNameArea.getCentreY() - 2.0f, 46.0f, 4.0f, 2.0f);
+    }
+    // long names (Cmaj13(#11)/E) shrink to fit the card
+    float px = 40.0f;
+    while (px > 18.0f && style::font (px, juce::Font::bold).getStringWidthFloat (chord) > (float) chordNameArea.getWidth())
+        px -= 2.0f;
+    style::drawRichLabel (g, chord, chordNameArea.toFloat(), style::font (px, juce::Font::bold), style::ink,
+                          juce::Justification::centredLeft);
 }
 
 void TonnetzEditor::applyTheme (bool dark)
 {
     style::setDark (dark);
-    laf.setColour (juce::ComboBox::backgroundColourId, style::bg);
     laf.setColour (juce::ComboBox::textColourId, style::ink);
-    laf.setColour (juce::ComboBox::outlineColourId, style::ink);
-    laf.setColour (juce::ComboBox::arrowColourId, style::ink);
-    laf.setColour (juce::TextButton::buttonColourId, style::bg);
-    laf.setColour (juce::TextButton::textColourOffId, style::ink);
-    laf.setColour (juce::PopupMenu::backgroundColourId, style::bg);
+    laf.setColour (juce::PopupMenu::backgroundColourId, style::panel);
     laf.setColour (juce::PopupMenu::textColourId, style::ink);
-    laf.setColour (juce::PopupMenu::highlightedBackgroundColourId, style::hover);
-    laf.setColour (juce::PopupMenu::highlightedTextColourId, style::ink);
-    laf.setColour (juce::ToggleButton::tickDisabledColourId, style::ink);
-    laf.setColour (juce::ToggleButton::tickColourId, style::ink);
-    laf.setColour (juce::ToggleButton::textColourId, style::ink);
-    laf.setColour (juce::TextButton::buttonOnColourId, style::hover);
+    laf.setColour (juce::PopupMenu::highlightedBackgroundColourId, style::accent);
+    laf.setColour (juce::PopupMenu::highlightedTextColourId, style::onAccent);
+    laf.setColour (juce::TooltipWindow::backgroundColourId, style::panel);
+    laf.setColour (juce::TooltipWindow::textColourId, style::ink);
+    laf.setColour (juce::TooltipWindow::outlineColourId, style::line);
+    laf.setColour (juce::Slider::textBoxTextColourId, style::ink);
+    laf.setColour (juce::Slider::textBoxOutlineColourId, style::line);
+    laf.setColour (juce::Slider::thumbColourId, style::ink);
+    laf.setColour (juce::Slider::trackColourId, style::accent);
+    laf.setColour (juce::Slider::backgroundColourId, style::line);
     content.applyColours();
+    content.sendLookAndFeelChange();
     content.repaint();
 }
 
@@ -287,10 +360,9 @@ void TonnetzEditor::applyTheme (bool dark)
 TonnetzEditor::TonnetzEditor (TonnetzProcessor& p)
     : AudioProcessorEditor (&p), proc (p), content (p)
 {
-    applyTheme (*proc.apvts.getRawParameterValue (ids::dark) > 0.5f);
     setLookAndFeel (&laf);
-
     addAndMakeVisible (content);
+    applyTheme (*proc.apvts.getRawParameterValue (ids::dark) > 0.5f);
 
     auto& a = proc.apvts;
     snapAtt = std::make_unique<ButtonAtt> (a, ids::snapInput, content.snapIn);
@@ -298,8 +370,8 @@ TonnetzEditor::TonnetzEditor (TonnetzProcessor& p)
     leftAtt = std::make_unique<ButtonAtt> (a, ids::leftOn, content.leftBox);
     rightAtt = std::make_unique<ButtonAtt> (a, ids::rightOn, content.rightBox);
     voiceAtt = std::make_unique<ButtonAtt> (a, ids::voiceLead, content.voiceBox);
-    leftModeAtt = std::make_unique<ComboAtt> (a, ids::leftMode, content.leftMode);
-    rightModeAtt = std::make_unique<ComboAtt> (a, ids::rightMode, content.rightMode);
+    tonnetzAtt = std::make_unique<ComboAtt> (a, ids::tonnetz, content.tonnetzBox);
+    dualAtt = std::make_unique<ButtonAtt> (a, ids::dual, content.dualBox);
     chordTypeAtt = std::make_unique<ComboAtt> (a, ids::chordType, content.chordTypeBox);
     darkAtt = std::make_unique<ButtonAtt> (a, ids::dark, content.darkBox);
     detuneAtt = std::make_unique<SliderAtt> (a, ids::detune, content.detune);
@@ -320,8 +392,6 @@ TonnetzEditor::TonnetzEditor (TonnetzProcessor& p)
     rightKeyAtt = std::make_unique<ComboAtt> (a, ids::rightKey, content.rightKeyBox);
     rightScaleAtt = std::make_unique<ComboAtt> (a, ids::rightScale, content.rightScaleBox);
 
-    content.selector.onSelect = [this] (int i) { setParam (proc.apvts, ids::tonnetz, (float) i); };
-    content.selector.onDual = [this] (bool d) { setParam (proc.apvts, ids::dual, d ? 1.0f : 0.0f); };
     content.reset.onClick = [this] { content.view.resetTrace(); };
     auto currentScale = [this] (int& r, int& s)
     {
@@ -389,7 +459,6 @@ void TonnetzEditor::timerCallback()
     const bool dual = *a.getRawParameterValue (ids::dual) > 0.5f;
     const bool trace = *a.getRawParameterValue (ids::trace) > 0.5f;
 
-    content.selector.setState (idx, dual);
     content.view.setConfig (idx, dual, trace);
     content.reset.setVisible (trace);
 
@@ -415,5 +484,5 @@ void TonnetzEditor::timerCallback()
     std::vector<int> pitches;
     for (int p = 0; p < 128; ++p) if (sounding[(size_t) p]) pitches.push_back (p);
     auto name = juce::String::fromUTF8 (tn::describeChord (pitches).c_str());
-    if (name != content.chord) { content.chord = name; content.repaint (juce::Rectangle<int> (860, 40, 300, 56)); }
+    if (name != content.chord) { content.chord = name; content.repaint (chordNameArea); }
 }

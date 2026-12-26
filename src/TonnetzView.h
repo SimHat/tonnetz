@@ -39,10 +39,10 @@ private:
     void timerCallback() override;
 
     // coordinate helpers: the site shows its svg at 2x with a translation (tx, ty)
-    double pxPerUnit() const { return 2.0 * getWidth() / 1000.0; }
+    static double pxPerUnit() { return 1.64; }
     tn::Pt toPx (tn::Pt svg) const { return { (svg.x + tx) * pxPerUnit(), (svg.y + ty) * pxPerUnit() }; }
     tn::Pt toSvg (juce::Point<float> px) const { return { px.x / pxPerUnit() - tx, px.y / pxPerUnit() - ty }; }
-    juce::Rectangle<double> boundsSvg() const { return { -tx, -ty, 500.0, 300.0 }; }
+    juce::Rectangle<double> boundsSvg() const { return { -tx, -ty, getWidth() / pxPerUnit(), getHeight() / pxPerUnit() }; }
 
     void paintTonnetz (juce::Graphics&, const std::vector<tn::Node>&);
     void paintChicken (juce::Graphics&, const std::vector<tn::Node>&);

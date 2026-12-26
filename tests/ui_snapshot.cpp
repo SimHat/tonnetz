@@ -489,7 +489,7 @@ int main (int argc, char** argv)
     // hit-test sanity: node (3,0) is at svg (129.9, 75) -> px at scale 2*k
     {
         auto& view = ed->getTonnetzView();
-        const double S = 2.0 * view.getWidth() / 1000.0;
+        const double S = 1.64; // lattice zoom
         auto h = view.hitTest ({ (float) (3 * tn::xstep * 50 * S), (float) (75 * S) });
         CHECK (h.size() == 1 && h[0] == tn::Node ({ 3, 0 }));
         auto tri = view.hitTest ({ (float) ((3 + 0.33) * tn::xstep * 50 * S), (float) ((75 + 8) * S) });
@@ -561,6 +561,11 @@ int main (int argc, char** argv)
     juce::MessageManager::getInstance()->runDispatchLoopUntil (150);
     save (*editor, outDir.getChildFile ("09_zones_chords.png"));
     proc.allNotesOff();
+
+    setP (proc, ids::dark, 0.0f);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    save (*editor, outDir.getChildFile ("10_light.png"));
+    setP (proc, ids::dark, 1.0f);
 
     editor.reset();
     std::printf (failures ? "%d FAILURES\n" : "all processor/ui checks passed\n", failures);

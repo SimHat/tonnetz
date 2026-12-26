@@ -67,7 +67,7 @@ you pressed.
 
 ### One-finger chords
 
-1. Tick **Hand zones**.
+1. Switch on **Hand zones**.
 2. Set a hand's mode to **Chord**.
 3. Press one key to play the chord built on that note.
 4. Try the **colour** buttons (Plain, Floaty, Tense, Dreamy) and the **richness** buttons (Triad to + 13th).
@@ -77,11 +77,11 @@ you pressed.
 * Drag a hand's **bracket** (L / R tab) to choose which keys on your keyboard it uses.
 * Drag its **line** under the keyboard to choose where it plays. Sliding it under a held chord steps through
   the inversions.
-* Give each hand a mode (**Notes**, **Chord**, **Root only**) and, if you like, its own **key and scale**.
+* Give each hand a mode (**Notes**, **Chord**, **Root**) and, if you like, its own **key and scale**.
 
 ### Arpeggiator and strum
 
-Tick **Arpeggiator** or **Strum** and choose which hands it affects. Both act on your keyboard, not on lattice clicks.
+Switch on **Arpeggiator** or **Strum** in the **Motion** panel and choose which hands it affects. Both act on your keyboard, not on lattice clicks.
 
 ### Controlling it from hardware
 
@@ -108,14 +108,14 @@ The settings are automatable. In FL Studio, try *Link to controller* to put the 
   chromatic, or Off) and the scale's notes plus every edge dot and triangle built only from them are enabled
   automatically. Right-click to add or remove anything afterwards. Changing key/scale re-snaps (discarding manual
   edits); **Re-snap**, **Enable all** and **Clear all** are buttons. The enabled set is saved with the project.
-* **Interval sets** – the twelve generalised Tonnetze (1,1,10 … 4,4,4). A warning appears for non-connected ones.
+* **Interval sets** (drop-down, top right) – the twelve generalised Tonnetze (1,1,10 … 4,4,4). A warning appears for non-connected ones.
 * **Dual** – the chicken-wire (hexagonal) representation: chord circles (italic = minor-ish), shared-note links, and
   note hexagons.
 * **Trace trajectory (experimental)** – records the path of nodes/chords you visit (yellow notes, green triads,
   heavier edges) and auto-pans the lattice to follow you. Works for lattice clicks, and MIDI
   from your keyboard. "Reset trace" clears it.
-* **Chord name** at the top right.
-* **Dark mode** is on by default; untick it for the light look.
+* **Chord name** in the Chord panel on the left.
+* **Dark** mode is on by default; switch it off for the light look.
 * **Info** button explaining the Tonnetz.
 
 ### Keyboard, hand zones and one-finger chords
@@ -127,7 +127,7 @@ The strip at the bottom is a keyboard (C-1 to B6) for small controllers. Switch 
   **line** under the keys (drag it) is the 12-note range that hand *plays*, also movable one semitone at a time. Brackets may overlap, so one key can sound two
   octaves at once. Keys outside both brackets are ignored.
 * Each hand has a mode: **Notes** (snapped to the enabled notes), **Chord** (one finger plays a whole chord) or
-  **Root only** (just the chord root, handy for bass).
+  **Root** (just the chord root, handy for bass).
 * **Right-clicking a note derives its chords:** enabling a note also enables every chord and note pair made only of enabled
   notes that includes it (add F# to C major and D major and B minor become playable); right-clicking it again removes
   them. Right-clicking a single triangle or dot afterwards still adds or removes just that one.
@@ -138,14 +138,14 @@ The strip at the bottom is a keyboard (C-1 to B6) for small controllers. Switch 
   (root, +4, +8) chord when those notes are all enabled, so B in C major plays B diminished (B D F), and enabling
   C, E and G# gives an augmented chord on each. Triangles you enabled by hand are playable, so
   right-clicking a triangle adds a chord and right-clicking it again removes it. If both triangles of a root are
-  enabled, **Chords: Major-type first / Minor-type first** decides.
-* **Chord colour and richness** (the two rows of buttons above the keyboard, always visible): *Colour* reshapes the
+  enabled, **Prefer: Major first / Minor first** decides.
+* **Chord colour and richness** (the in the **Chord** panel on the left): *Colour* reshapes the
   chord - **Floaty** (suspended), **Tense** (diminished), **Dreamy** (augmented) or **Plain** (the Tonnetz triangle).
   *Richness* stacks more notes on top - **Triad**, **+ 7th**, **+ 9th**, **+ 11th**, **+ 13th**. The extra notes are
   taken from your enabled notes, so the chords stay inside the scale you picked (G + 7th in C major is G7, C + 7th is
   Cmaj7). With a colour selected every enabled note is a chord root, including ones with no triangle of their own
   (e.g. B in C major). Hover a button for a one-line description. Both are automatable parameters.
-* **Chord names** (top right) are worked out from the notes that are actually sounding (clicks, keyboard,
+* **Chord names** (in the Chord panel) are worked out from the notes that are actually sounding (clicks, keyboard,
   one-finger chords): C, Cm, Cmaj7, G7, Dm7, Cmaj9, Bm7b5, Cdim7, Caug, Csus4, C6, Cadd9, slash chords like C/E, and
   simple alterations such as (b9) or (#11).
 * **Smooth voicing** picks the inversion and octave closest to the previous chord of that hand; otherwise chords are
@@ -164,7 +164,7 @@ Both work on notes from your keyboard, not on clicks in the lattice.
   If both are on for the same hand, the arpeggiator wins.
 * **The "plays" bar is a one-octave window.** In Chord mode the chord is voiced inside it: every chord note once, all of them under the bar. The key you press picks the chord, the bar picks the inversion.
   Moving the bar while a chord is held re-triggers it as the bar slides over the notes (the lowest note moves to the top when the bar's left edge passes it), and the held chord keeps its root.
-  In Notes or Root only mode a held key moves up and down through the enabled notes. Nothing retriggers if the sounding notes don't change.
+  In Notes or Root mode a held key moves up and down through the enabled notes. Nothing retriggers if the sounding notes don't change.
   Smooth voicing overrides the window (it keeps each chord close to the previous one).
 * All of these are automatable parameters (the bars are *Left plays from* / *Right plays from*), so in FL Studio you can link them to a knob or fader on your controller.
 
@@ -172,7 +172,7 @@ Both work on notes from your keyboard, not on clicks in the lattice.
 
 | Control | Meaning |
 |---|---|
-| Snap MIDI input to enabled notes | Incoming notes are moved to the nearest enabled note (ties go down) so only enabled notes can sound; the note-off follows the snapped note. If nothing is enabled, incoming notes are swallowed. CC, aftertouch etc. pass through unchanged, as does pitch bend when Detune is 0 |
+| Snap keyboard to scale | Incoming notes are moved to the nearest enabled note (ties go down) so only enabled notes can sound; the note-off follows the snapped note. If nothing is enabled, incoming notes are swallowed. CC, aftertouch etc. pass through unchanged, as does pitch bend when Detune is 0 |
 | Left hand / Right hand key and scale | Locks a hand to its own scale (needs *Hand zones*). A locked hand snaps to that scale and builds its chords from it, ignoring the lattice selection and right-click edits. *Lattice scale* (default) follows the lattice |
 | Detune (cents) | Shifts everything the plugin sends by -100 to +100 cents, using pitch bend. Your pitch wheel still works on top. Double-click to reset |
 | Synth bend range | Set this to the pitch bend range of the instrument you are playing (often ±2), or the detune will be the wrong size |
