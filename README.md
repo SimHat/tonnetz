@@ -138,6 +138,8 @@ The strip at the bottom is a keyboard (C-1 to B6) for small controllers. Switch 
   note (e.g. C#3 to C4); the
   **line** under the keys (drag it) is the 12-note range that hand *plays*, also movable one semitone at a time. Brackets may overlap, so one key can sound two
   octaves at once. Keys outside both brackets are ignored.
+* A key always plays **its own note name** inside the hand's bar, whatever note the bracket starts on (a B plays the
+  B in the bar). A note that isn't enabled snaps to the nearest enabled one first.
 * Each hand has a mode: **Notes** (snapped to the enabled notes), **Chord** (one finger plays a whole chord) or
   **Root** (just the chord root, handy for bass).
 * **Right-clicking a note derives its chords:** enabling a note also enables every chord and note pair made only of enabled
@@ -176,7 +178,7 @@ Both work on notes from your keyboard, not on clicks in the lattice.
   If both are on for the same hand, the arpeggiator wins.
 * **The "plays" bar is a one-octave window.** In Chord mode the chord is voiced inside it: every chord note once, all of them under the bar. The key you press picks the chord, the bar picks the inversion.
   Moving the bar while a chord is held re-triggers it as the bar slides over the notes (the lowest note moves to the top when the bar's left edge passes it), and the held chord keeps its root.
-  In Notes or Root mode a held key moves up and down through the enabled notes. Nothing retriggers if the sounding notes don't change.
+  In Notes or Root mode a held note keeps its name and jumps an octave as the bar passes it. Nothing retriggers if the sounding notes don't change.
   With Smooth voicing on, a newly pressed chord stays close to the previous one rather than inside the bar; dragging the bar still moves held chords.
 * All of these are automatable parameters (the bars are *Left plays from* / *Right plays from*), so in FL Studio you can link them to a knob or fader on your controller.
 

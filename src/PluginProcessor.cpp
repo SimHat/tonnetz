@@ -307,6 +307,9 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
         handMask[(size_t) s] = tn::scaleMask (param (s == 0 ? ids::leftKey : ids::rightKey), scale);
         handChords[(size_t) s] = tn::chordsFromNotes (getIntervals(), handMask[(size_t) s]);
     }
+    // With hand zones a key keeps its note name and plays that note where it falls inside the hand's bar (the 12
+    // semitones from outStart), whatever note its bracket starts on.
+    auto inBar = [zones] (int pitch, int outStart) { return zones ? outStart + tn::mod (pitch - outStart, 12) : pitch; };
     auto resolve = [&] (int mode, int pitch, int slot, int outStart)
     {
         const unsigned notes = handMask[(size_t) slot];
@@ -315,13 +318,13 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
         if (mode == 0)
         {
             const int t = snap || locked[(size_t) slot] ? tn::snapToEnabled (pitch, notes) : pitch;
-            if (t >= 0) v.add (t);
+            if (t >= 0) v.add (inBar (t, outStart));
             return v;
         }
         // With a colour (sus / dim / aug) any enabled note can be a chord root; plain chords need a triangle.
         const int root = colour != 0 ? tn::snapToEnabled (pitch, notes) : tn::snapToChordRoot (pitch, own, preferB);
         if (root < 0) return v; // nothing enabled: silent
-        if (mode == 2) { v.add (root); return v; }
+        if (mode == 2) { v.add (inBar (root, outStart)); return v; }
         const unsigned triad = colour != 0 ? 0u : tn::chooseChord (tn::pitchToId (root), own, preferB);
         const auto iv = tn::buildChordIntervals (root, triad, colour, rich, notes);
         // The hand's "plays" bar is a one-octave window: the chord is voiced inside it (so dragging the bar slides
@@ -394,7 +397,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                 {
                     const auto& hand = hands[slot];
                     if (! hand.on || n < hand.inStart || n >= hand.inStart + 12) continue;
-                    v = resolve (hand.mode, n - hand.inStart + hand.outStart, slot, hand.outStart);
+                    v = resolve (hand.mode, inBar (n, hand.outStart), slot, hand.outStart);
                 }
                 if (v.count == 0) continue;
                 const bool arpAff = arpOn && thru && affects (arpTarget, slot);
@@ -412,7 +415,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                 h.out = handChannel[slot] >= 0 ? handChannel[slot] : c;
                 h.arp = arpAff;
                 h.vel = m.getVelocity();
-                h.pressPitch = zones ? n - hands[slot].inStart + hands[slot].outStart : n;
+                h.pressPitch = zones ? inBar (n, hands[slot].outStart) : n;
                 h.gen = ++genCounter;
                 h.sounding = 0;
                 if (arpAff)
@@ -466,7 +469,8 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
 
     // Moving a hand's "plays" bar while keys are held re-triggers what they sound at the new position:
     // a chord is voiced inside the bar's octave (so it steps through its inversions as the bar slides over it),
-    // a note runs up and down through the enabled notes. Nothing retriggers if the sounding notes don't change.
+    // a single note keeps its name and jumps an octave as the bar passes it. Nothing retriggers if the sounding notes
+    // don't change.
     // Dragging a bar is a request to move the chord, so held chords follow the bar even with smooth voicing on
     // (which would otherwise keep them where they were).
     const bool smoothSetting = smooth;
@@ -487,7 +491,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                 std::array<int, 16> nn {};
                 int nc = 0;
                 lastVoicing[(size_t) s] = tn::Voicing {};
-                const auto v = resolve (hand.mode, hand.mode == 1 ? h.pressPitch : n - hand.inStart + hand.outStart, s, hand.outStart);
+                const auto v = resolve (hand.mode, hand.mode == 1 ? h.pressPitch : inBar (n, hand.outStart), s, hand.outStart);
                 for (int i = 0; i < v.count; ++i) nn[(size_t) i] = v.n[(size_t) i];
                 nc = v.count;
                 if (nc == 0) continue;

@@ -103,7 +103,7 @@ int main (int argc, char** argv)
                     changes += idle ((label + ": plays from " + juce::String (from)).toRawUTF8()) > 0;
                 }
                 std::printf ("%s: retriggered on %d of 6 moves\n", label.toRawUTF8(), changes);
-                CHECK (changes >= 4); // a held key or chord follows the bar in every mode
+                CHECK (changes >= 2); // a single note only moves when the bar passes it // a held key or chord follows the bar in every mode
                 run ("release", juce::MidiMessage::noteOff (1, 60));
             }
         std::printf (failures ? "%d FAILURES\n" : "hosted plugin passes notes\n", failures);
@@ -206,6 +206,39 @@ int main (int argc, char** argv)
         setP (proc, ids::leftChannel, 0.0f);
         setP (proc, ids::rightChannel, 0.0f);
         setP (proc, ids::zonesOn, 0.0f);
+    }
+
+    // ---- a key keeps its note name inside the bar, whatever the bracket starts on --------------------
+    {
+        proc.allNotesOff();
+        juce::AudioBuffer<float> audio (2, 512);
+        juce::MidiBuffer flush;
+        proc.processBlock (audio, flush);
+        setP (proc, ids::zonesOn, 1.0f); setP (proc, ids::rightOn, 0.0f);
+        setP (proc, ids::leftIn, 60.0f);  // keys C4..B4
+        setP (proc, ids::leftOut, 35.0f); // bar B1..A#2
+        auto first = [&] (int key)
+        {
+            juce::MidiBuffer on;
+            on.addEvent (juce::MidiMessage::noteOn (1, key, (juce::uint8) 90), 0);
+            proc.processBlock (audio, on);
+            int note = -1;
+            for (auto e : on) if (e.getMessage().isNoteOn()) note = e.getMessage().getNoteNumber();
+            juce::MidiBuffer off;
+            off.addEvent (juce::MidiMessage::noteOff (1, key), 0);
+            proc.processBlock (audio, off);
+            return note;
+        };
+        CHECK (first (71) == 35); // B plays the low B in the bar, not A
+        CHECK (first (60) == 36); // C
+        CHECK (first (69) == 45); // A
+        CHECK (first (61) == 36); // C# is not enabled: still snaps to C
+        setP (proc, ids::leftIn, 65.0f); // bracket F4..E5: names are unchanged
+        CHECK (first (71) == 35 && first (72) == 36);
+        setP (proc, ids::leftMode, 2.0f);
+        CHECK (first (71) == 35); // root only
+        setP (proc, ids::leftMode, 0.0f); setP (proc, ids::leftIn, 48.0f); setP (proc, ids::leftOut, 24.0f);
+        setP (proc, ids::rightOn, 1.0f); setP (proc, ids::zonesOn, 0.0f);
     }
 
     // ---- keyboard input snapping (thru on, snap on, C major enabled) -------------------------------
@@ -554,7 +587,7 @@ int main (int argc, char** argv)
             run (keys ({ 60 }, false), log);
             CHECK (offsOf (log) == 3);
         }
-        setP (proc, ids::rightMode, 0.0f); // notes mode: a held note runs up through the scale
+        setP (proc, ids::rightMode, 0.0f); // notes mode: a held note keeps its name and follows the bar by octaves
         {
             std::vector<Ev> log;
             setP (proc, ids::rightOut, 36.0f); run ({}, log);
@@ -562,12 +595,13 @@ int main (int argc, char** argv)
             run (keys ({ 60 }, true), log);                                        // C
             CHECK (ons (log) == std::vector<int> ({ 36 }));
             log.clear();
-            setP (proc, ids::rightOut, 37.0f); run ({}, log);                      // C# is not enabled: still C, nothing retriggers
+            setP (proc, ids::rightOut, 37.0f); run ({}, log);                      // the bar passes that C: the next C up
+            CHECK (ons (log) == std::vector<int> ({ 48 }) && offsOf (log) == 1);
+            log.clear();
+            setP (proc, ids::rightOut, 38.0f); run ({}, log);                      // still the same C in the bar
             CHECK (log.empty());
-            setP (proc, ids::rightOut, 38.0f); run ({}, log);                      // D
-            CHECK (ons (log) == std::vector<int> ({ 38 }) && offsOf (log) == 1);
             run (keys ({ 60 }, false), log);
-            CHECK (offsOf (log) == 2); // the retriggered C and the final D
+            CHECK (offsOf (log) == 1); // releasing the key stops the C it moved to
         }
         setP (proc, ids::rightOut, 60.0f); setP (proc, ids::leftOn, 1.0f); setP (proc, ids::zonesOn, 0.0f);
         proc.allNotesOff();
