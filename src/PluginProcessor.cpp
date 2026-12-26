@@ -274,7 +274,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
     const unsigned mask = enabledMask.load();
     const bool zones = *apvts.getRawParameterValue (ids::zonesOn) > 0.5f;
     const bool preferB = *apvts.getRawParameterValue (ids::chordType) > 0.5f;
-    const bool smooth = *apvts.getRawParameterValue (ids::voiceLead) > 0.5f;
+    bool smooth = *apvts.getRawParameterValue (ids::voiceLead) > 0.5f;
     const bool dblRoot = false;
     auto param = [this] (const char* id) { return (int) std::lround (*apvts.getRawParameterValue (id)); };
     struct Hand { bool on; int inStart, outStart, mode; };
@@ -449,6 +449,10 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
     // Moving a hand's "plays" bar while keys are held re-triggers what they sound at the new position:
     // a chord is voiced inside the bar's octave (so it steps through its inversions as the bar slides over it),
     // a note runs up and down through the enabled notes. Nothing retriggers if the sounding notes don't change.
+    // Dragging a bar is a request to move the chord, so held chords follow the bar even with smooth voicing on
+    // (which would otherwise keep them where they were).
+    const bool smoothSetting = smooth;
+    smooth = false;
     for (int s = 0; s < 2; ++s)
     {
         const int now = hands[s].outStart;
@@ -469,6 +473,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                 for (int i = 0; i < v.count; ++i) nn[(size_t) i] = v.n[(size_t) i];
                 nc = v.count;
                 if (nc == 0) continue;
+                if (smoothSetting && hand.mode == 1) lastVoicing[(size_t) s] = v; // the next chord voice-leads from here
                 if (nc == h.count && std::equal (nn.begin(), nn.begin() + nc, h.notes.begin())) continue; // nothing changed
                 for (int i = 0; i < h.count; ++i)
                     if (h.sounding & (1u << i)) unsound (c, h.notes[(size_t) i], 0, h.forwarded);

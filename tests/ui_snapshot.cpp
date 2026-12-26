@@ -67,6 +67,45 @@ int main (int argc, char** argv)
             CHECK (run ("note off C4", juce::MidiMessage::noteOff (ch, 60)) > 0);
         }
         run ("pitch wheel", juce::MidiMessage::pitchWheel (1, 9000));
+        auto set = [&] (const char* name, float value01)
+        {
+            for (auto* prm : plugin->getParameters())
+                if (prm->getName (64) == name) { prm->setValue (value01); return; }
+            std::printf ("no parameter %s\n", name);
+            ++failures;
+        };
+        auto idle = [&] (const char* label)
+        {
+            juce::MidiBuffer midi;
+            audio.clear();
+            plugin->processBlock (audio, midi);
+            juce::String s;
+            int count = 0;
+            for (auto e : midi) if (e.getMessage().isNoteOnOrOff())
+            { s << (e.getMessage().isNoteOn() ? " +" : " -") << e.getMessage().getNoteNumber(); ++count; }
+            std::printf ("%s ->%s\n", label, count ? s.toRawUTF8() : " nothing");
+            return count;
+        };
+        set ("Hand zones", 1.0f);
+        for (int mode = 0; mode < 3; ++mode)
+            for (int smooth = 0; smooth < 2; ++smooth)
+            {
+                const juce::String label = juce::String (mode == 0 ? "notes" : mode == 1 ? "chord" : "root") + (smooth ? ", smooth" : "");
+                set ("Right mode", (float) mode / 2.0f);
+                set ("Smooth voicing", (float) smooth);
+                set ("Right plays from", 60.0f / 84.0f);
+                idle ("settle");
+                run ((label + ": hold C4").toRawUTF8(), juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100));
+                int changes = 0;
+                for (int from : { 62, 64, 67, 69, 72, 60 })
+                {
+                    set ("Right plays from", (float) from / 84.0f);
+                    changes += idle ((label + ": plays from " + juce::String (from)).toRawUTF8()) > 0;
+                }
+                std::printf ("%s: retriggered on %d of 6 moves\n", label.toRawUTF8(), changes);
+                CHECK (changes >= 4); // a held key or chord follows the bar in every mode
+                run ("release", juce::MidiMessage::noteOff (1, 60));
+            }
         std::printf (failures ? "%d FAILURES\n" : "hosted plugin passes notes\n", failures);
         return failures ? 1 : 0;
     }
@@ -524,6 +563,41 @@ int main (int argc, char** argv)
     CHECK (editor->getWidth() >= 1000 && proc.savedEditorWidth == 0); // opens large and does not record the default as a user choice
     editor->setSize (TonnetzEditor::baseWidth, TonnetzEditor::baseHeight);
     save (*editor, outDir.getChildFile ("01_default.png"));
+
+    {
+        std::function<KeyboardView* (juce::Component&)> find = [&] (juce::Component& c) -> KeyboardView*
+        {
+            if (auto* k = dynamic_cast<KeyboardView*> (&c)) return k;
+            for (auto* child : c.getChildren()) if (auto* k = find (*child)) return k;
+            return nullptr;
+        };
+        auto* kv = find (*editor);
+        CHECK (kv != nullptr);
+        setP (proc, ids::zonesOn, 1.0f);
+        setP (proc, ids::rightOut, 60.0f);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+        juce::AudioBuffer<float> audio (2, 512);
+        juce::MidiBuffer on;
+        on.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 0);
+        proc.processBlock (audio, on);
+        const auto h = kv->lineHandle (true);
+        const auto inEditor = editor->getLocalPoint (kv, h);
+        CHECK (kv->getParentComponent()->getComponentAt (kv->getPosition() + h.toInt()) == kv); // nothing covers the bar
+        kv->beginDrag (h);
+        kv->dragTo (h.translated (kv->whiteKeyWidth() * 7.0f * 4.0f / 12.0f, 0.0f));
+        kv->endDrag();
+        juce::MidiBuffer moved;
+        proc.processBlock (audio, moved);
+        int ons = 0;
+        for (auto e : moved) ons += e.getMessage().isNoteOn() ? 1 : 0;
+        CHECK (ons == 1); // the held key sounds again at its new pitch
+        juce::MidiBuffer off;
+        off.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
+        proc.processBlock (audio, off);
+        setP (proc, ids::zonesOn, 0.0f);
+        setP (proc, ids::rightOut, 60.0f);
+        proc.processBlock (audio, off);
+    }
 
     // hit-test sanity: node (3,0) is at svg (129.9, 75) -> px at scale 2*k
     {

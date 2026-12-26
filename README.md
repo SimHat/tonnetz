@@ -165,7 +165,7 @@ Both work on notes from your keyboard, not on clicks in the lattice.
 * **The "plays" bar is a one-octave window.** In Chord mode the chord is voiced inside it: every chord note once, all of them under the bar. The key you press picks the chord, the bar picks the inversion.
   Moving the bar while a chord is held re-triggers it as the bar slides over the notes (the lowest note moves to the top when the bar's left edge passes it), and the held chord keeps its root.
   In Notes or Root mode a held key moves up and down through the enabled notes. Nothing retriggers if the sounding notes don't change.
-  Smooth voicing overrides the window (it keeps each chord close to the previous one).
+  With Smooth voicing on, a newly pressed chord stays close to the previous one rather than inside the bar; dragging the bar still moves held chords.
 * All of these are automatable parameters (the bars are *Left plays from* / *Right plays from*), so in FL Studio you can link them to a knob or fader on your controller.
 
 ### Other controls
