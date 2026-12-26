@@ -52,11 +52,15 @@ FL Studio with Patcher is the setup that has been tested. Please report how the 
 
 ### A different instrument for each hand
 
-Switch on **Hand zones** and give each hand its own channel in the **Hands** panel (say **Ch 1** and **Ch 2**). Then
-set each instrument to listen to only that channel. An instrument that listens to every channel plays both hands.
+1. Switch on **Hand zones**. In the **Hands** panel set the left hand to **Ch 1** and the right hand to **Ch 2**.
+2. **FL Studio:** in Patcher, wire Tonnetz Chords into a **VFX Color Mapper** (FL calls MIDI channels note *colors*),
+   then wire its color 1 output to one instrument and its color 2 output to the other. Don't leave a direct wire from
+   Tonnetz Chords to either instrument. The **MIDI Out** plugin does not work for this, because it doesn't filter by
+   channel.
+3. **Other DAWs:** set each instrument to listen to only its own channel.
 
-If your instrument has no channel setting, use two copies of Tonnetz Chords instead: switch the right hand off in one
-and the left hand off in the other, and wire each to its own instrument.
+If you can't separate the channels, use two copies of Tonnetz Chords instead: switch the right hand off in one and the
+left hand off in the other, and wire each to its own instrument.
 
 ### Recording a progression
 
@@ -100,7 +104,7 @@ The settings are automatable. In FL Studio, try *Link to controller* to put the 
 
 | Problem | Check |
 |---|---|
-| No sound | The plugin is silent by design. Check the port numbers or the Patcher wiring |
+| No sound | The plugin is silent by design. In FL, check that an **Output port** is set in the Tonnetz Chords wrapper settings, then the port numbers or Patcher wiring |
 | Keyboard does nothing | The Tonnetz Chords channel is selected, and something is enabled (**Re-snap**) |
 | Some keys do nothing | With Hand zones on, keys outside both brackets are ignored |
 | Clicking does nothing | That element is disabled; right-click it first |
