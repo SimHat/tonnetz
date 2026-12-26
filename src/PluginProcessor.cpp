@@ -40,6 +40,10 @@ APVTS::ParameterLayout TonnetzProcessor::createLayout()
     p.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { ids::dark, 1 }, "Dark mode", true));
     p.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::detune, 1 }, "Detune (cents)", -100, 100, 0));
     p.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::bendRange, 1 }, "Bend range (semitones)", 1, 48, 2));
+    juce::StringArray channels { "Keyboard's channel" };
+    for (int i = 1; i <= 16; ++i) channels.add ("Channel " + juce::String (i));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::leftChannel, 1 }, "Left output channel", channels, 0));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::rightChannel, 1 }, "Right output channel", channels, 0));
     const juce::StringArray modes { "Notes", "Chord", "Root only" };
     p.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::leftMode, 1 }, "Left mode", modes, 0));
     p.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::rightMode, 1 }, "Right mode", modes, 0));
@@ -338,6 +342,8 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
     const bool strumOn = *apvts.getRawParameterValue (ids::strumOn) > 0.5f;
     const int strumTarget = param (ids::strumTarget), strumSpeed = param (ids::strumSpeed), strumOct = param (ids::strumOct);
     const int nSamples = audio.getNumSamples();
+    // each hand can send on its own MIDI channel (only with hand zones on)
+    const int handChannel[2] = { zones ? param (ids::leftChannel) - 1 : -1, zones ? param (ids::rightChannel) - 1 : -1 };
     auto affects = [zones] (int target, int slot) { return ! zones || target == 0 || target == slot + 1; };
     auto schedule = [this] (const Sched& e) { if (schedCount < (int) sched.size()) sched[(size_t) schedCount++] = e; };
     // a note starts / stops sounding: lattice + MIDI out notes can be shared between keys (ref-counted)
@@ -403,6 +409,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                         if (up <= 127 && h.count < 16 && std::find (h.notes.begin(), end, up) == end) h.notes[(size_t) h.count++] = up;
                     }
                 h.forwarded = thru;
+                h.out = handChannel[slot] >= 0 ? handChannel[slot] : c;
                 h.arp = arpAff;
                 h.vel = m.getVelocity();
                 h.pressPitch = zones ? n - hands[slot].inStart + hands[slot].outStart : n;
@@ -422,7 +429,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                     }
                     else
                     {
-                        sound (c, t, h.vel, pos, thru);
+                        sound (h.out, t, h.vel, pos, thru);
                         h.sounding |= 1u << i;
                     }
                 }
@@ -436,14 +443,25 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
             {
                 auto& h = held[(size_t) c][(size_t) n][(size_t) slot];
                 for (int i = 0; i < h.count; ++i)
-                    if (h.sounding & (1u << i)) unsound (c, h.notes[(size_t) i], pos, h.forwarded);
+                    if (h.sounding & (1u << i)) unsound (h.out, h.notes[(size_t) i], pos, h.forwarded);
                 h.count = 0;
                 h.sounding = 0;
                 h.arp = false;
             }
         }
         else if (thru)
-            out.addEvent (m, pos); // CC, pitch bend, aftertouch ... pass through unchanged
+        {
+            // CC, pitch bend, aftertouch ... pass through; with hand channels set they follow the hands, so the
+            // sustain pedal and wheels reach both instruments
+            const int c = m.getChannel() - 1;
+            if (c < 0 || (handChannel[0] < 0 && handChannel[1] < 0)) { out.addEvent (m, pos); continue; }
+            unsigned targets = 0;
+            for (int slot = 0; slot < 2; ++slot)
+                if (hands[slot].on) targets |= 1u << (handChannel[slot] >= 0 ? handChannel[slot] : c);
+            if (targets == 0) targets = 1u << c;
+            for (int ch2 = 0; ch2 < 16; ++ch2)
+                if (targets & (1u << ch2)) { auto copy = m; copy.setChannel (ch2 + 1); out.addEvent (copy, pos); }
+        }
     }
 
     // Moving a hand's "plays" bar while keys are held re-triggers what they sound at the new position:
@@ -476,14 +494,14 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                 if (smoothSetting && hand.mode == 1) lastVoicing[(size_t) s] = v; // the next chord voice-leads from here
                 if (nc == h.count && std::equal (nn.begin(), nn.begin() + nc, h.notes.begin())) continue; // nothing changed
                 for (int i = 0; i < h.count; ++i)
-                    if (h.sounding & (1u << i)) unsound (c, h.notes[(size_t) i], 0, h.forwarded);
+                    if (h.sounding & (1u << i)) unsound (h.out, h.notes[(size_t) i], 0, h.forwarded);
                 h.count = nc;
                 h.notes = nn;
                 h.sounding = 0;
                 if (h.arp) continue; // the arpeggiator picks up the new notes on its next step
                 for (int i = 0; i < h.count; ++i)
                 {
-                    sound (c, h.notes[(size_t) i], h.vel, 0, h.forwarded);
+                    sound (h.out, h.notes[(size_t) i], h.vel, 0, h.forwarded);
                     h.sounding |= 1u << i;
                 }
             }
@@ -536,7 +554,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                     if (h.count > 0 && h.arp)
                     {
                         h.arp = false;
-                        for (int i = 0; i < h.count; ++i) { sound (c, h.notes[(size_t) i], h.vel, 0, h.forwarded); h.sounding |= 1u << i; }
+                        for (int i = 0; i < h.count; ++i) { sound (h.out, h.notes[(size_t) i], h.vel, 0, h.forwarded); h.sounding |= 1u << i; }
                     }
         arpRunning = false;
     }
@@ -552,8 +570,8 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
         struct PoolE { int t, c, vel; };
         while (arpRunning && arpNext < nSamples)
         {
-            std::array<PoolE, 128> pool;
-            std::array<bool, 128> seen {};
+            std::array<PoolE, 256> pool;
+            std::array<std::array<bool, 128>, 16> seen {};
             int np = 0;
             for (int c = 0; c < 16; ++c)
                 for (int n = 0; n < 128; ++n)
@@ -562,7 +580,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                             for (int i = 0; i < h.count; ++i)
                             {
                                 const int t = h.notes[(size_t) i];
-                                if (! seen[(size_t) t]) { seen[(size_t) t] = true; pool[(size_t) np++] = { t, c, h.vel }; }
+                                if (! seen[(size_t) h.out][(size_t) t] && np < (int) pool.size()) { seen[(size_t) h.out][(size_t) t] = true; pool[(size_t) np++] = { t, h.out, h.vel }; }
                             }
             if (np == 0) { arpRunning = false; break; }
             std::sort (pool.begin(), pool.begin() + np, [] (const PoolE& x, const PoolE& y) { return x.t < y.t; });
@@ -591,7 +609,7 @@ void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::Midi
                 auto& h = held[(size_t) e.c][(size_t) e.keyN][(size_t) e.slot];
                 if (h.count > 0 && h.gen == e.gen && ! (h.sounding & (1u << e.idx)))
                 {
-                    sound (e.c, e.t, e.vel, std::max (0, e.time), h.forwarded);
+                    sound (h.out, e.t, e.vel, std::max (0, e.time), h.forwarded);
                     h.sounding |= 1u << e.idx;
                 }
             }

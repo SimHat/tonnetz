@@ -47,6 +47,8 @@ inline constexpr const char* leftKey = "leftKey";       // per-hand scale lock (
 inline constexpr const char* leftScale = "leftScale";   // 0 = use the lattice, else tn::scales()[value - 1]
 inline constexpr const char* rightKey = "rightKey";
 inline constexpr const char* rightScale = "rightScale";
+inline constexpr const char* leftChannel = "leftChannel";   // 0 = the keyboard's channel, else MIDI channel 1..16
+inline constexpr const char* rightChannel = "rightChannel";
 }
 
 class TonnetzProcessor : public juce::AudioProcessor,
@@ -150,6 +152,7 @@ private:
         int count = 0;
         std::array<int, 16> notes {};
         bool forwarded = false;
+        int out = 0;           // MIDI channel (0..15) its notes were sent on; note-offs must use the same one
         bool arp = false;      // owned by the arpeggiator: the notes are a pool, not sounded directly
         unsigned sounding = 0; // bit i set = notes[i] is currently sounding
         int vel = 100;

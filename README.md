@@ -50,6 +50,14 @@ the Tonnetz Chords MIDI output to the synth.
 
 FL Studio with Patcher is the setup that has been tested. Please report how the other routes work for you.
 
+### A different instrument for each hand
+
+Switch on **Hand zones** and give each hand its own channel in the **Hands** panel (say **Ch 1** and **Ch 2**). Then
+set each instrument to listen to only that channel. An instrument that listens to every channel plays both hands.
+
+If your instrument has no channel setting, use two copies of Tonnetz Chords instead: switch the right hand off in one
+and the left hand off in the other, and wire each to its own instrument.
+
 ### Recording a progression
 
 Record on the track or channel that receives the plugin's MIDI, so you capture the chords rather than the keys
@@ -176,6 +184,7 @@ Both work on notes from your keyboard, not on clicks in the lattice.
 | Left hand / Right hand key and scale | Locks a hand to its own scale (needs *Hand zones*). A locked hand snaps to that scale and builds its chords from it, ignoring the lattice selection and right-click edits. *Lattice scale* (default) follows the lattice |
 | Detune (cents) | Shifts everything the plugin sends by -100 to +100 cents, using pitch bend. Your pitch wheel still works on top. Double-click to reset |
 | Synth bend range | Set this to the pitch bend range of the instrument you are playing (often ±2), or the detune will be the wrong size |
+| Left / Right hand channel | With *Hand zones* on, each hand can send on its own MIDI channel. Your pedal, wheels and other controllers go to both |
 | Tonnetz / Dual / Trace | Also exposed as automatable parameters |
 
 The editor is resizable (fixed aspect ratio) and the size is saved with the project.

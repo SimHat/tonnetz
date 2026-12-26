@@ -63,7 +63,7 @@ private:
         juce::ComboBox leftKeyBox, leftScaleBox, rightKeyBox, rightScaleBox;
         // hand zones / one-finger chords
         juce::ToggleButton zonesBox { "Hand zones" }, leftBox { "On" }, rightBox { "On" }, voiceBox { "Smooth voicing" };
-        juce::ComboBox chordTypeBox;
+        juce::ComboBox chordTypeBox, leftChannelBox, rightChannelBox;
         std::array<std::array<juce::TextButton, 3>, 2> modeBtns; // [hand][notes, chord, root]
         // chord colour / richness: always-visible one-click choices
         std::array<juce::TextButton, 4> colourBtns;
@@ -94,7 +94,7 @@ private:
     std::unique_ptr<SliderAtt> detuneAtt;
     std::unique_ptr<ComboAtt> bendRangeAtt;
     std::unique_ptr<ButtonAtt> darkAtt, zonesAtt, leftAtt, rightAtt, voiceAtt;
-    std::unique_ptr<ComboAtt> chordTypeAtt, tonnetzAtt;
+    std::unique_ptr<ComboAtt> chordTypeAtt, tonnetzAtt, leftChannelAtt, rightChannelAtt;
     std::unique_ptr<ButtonAtt> dualAtt;
     std::unique_ptr<ButtonAtt> snapAtt, traceAtt;
     std::unique_ptr<ComboAtt> keyAtt, scaleAtt;

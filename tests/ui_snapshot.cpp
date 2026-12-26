@@ -169,6 +169,45 @@ int main (int argc, char** argv)
         setP (proc, ids::bendRange, 2.0f);
     }
 
+    // ---- each hand on its own MIDI channel -------------------------------------------------------
+    {
+        proc.allNotesOff();
+        juce::AudioBuffer<float> audio (2, 512);
+        juce::MidiBuffer flush;
+        proc.processBlock (audio, flush);
+        setP (proc, ids::zonesOn, 1.0f);
+        setP (proc, ids::leftChannel, 1.0f);
+        setP (proc, ids::rightChannel, 2.0f);
+        using E3 = std::array<int, 3>; // (kind: 1 on, 0 off, 2 CC; channel; note or controller)
+        auto run = [&] (juce::MidiBuffer in)
+        {
+            proc.processBlock (audio, in);
+            std::vector<E3> ev;
+            for (auto e : in)
+            {
+                const auto m = e.getMessage();
+                if (m.isNoteOnOrOff()) ev.push_back ({ m.isNoteOn() ? 1 : 0, m.getChannel(), 0 });
+                if (m.isController()) ev.push_back ({ 2, m.getChannel(), m.getControllerNumber() });
+            }
+            return ev;
+        };
+        juce::MidiBuffer on;
+        on.addEvent (juce::MidiMessage::noteOn (1, 48, (juce::uint8) 90), 0); // left hand
+        on.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 1); // right hand
+        CHECK (run (on) == (std::vector<E3> { { 1, 1, 0 }, { 1, 2, 0 } }));
+        juce::MidiBuffer pedal;
+        pedal.addEvent (juce::MidiMessage::controllerEvent (1, 64, 127), 0);
+        CHECK (run (pedal) == (std::vector<E3> { { 2, 1, 64 }, { 2, 2, 64 } }));
+        setP (proc, ids::rightChannel, 5.0f); // changed while held: the note-off stays on the old channel
+        juce::MidiBuffer off;
+        off.addEvent (juce::MidiMessage::noteOff (1, 48), 0);
+        off.addEvent (juce::MidiMessage::noteOff (1, 60), 1);
+        CHECK (run (off) == (std::vector<E3> { { 0, 1, 0 }, { 0, 2, 0 } }));
+        setP (proc, ids::leftChannel, 0.0f);
+        setP (proc, ids::rightChannel, 0.0f);
+        setP (proc, ids::zonesOn, 0.0f);
+    }
+
     // ---- keyboard input snapping (thru on, snap on, C major enabled) -------------------------------
     {
         proc.allNotesOff();

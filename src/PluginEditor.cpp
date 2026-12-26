@@ -126,6 +126,13 @@ TonnetzEditor::Content::Content (TonnetzProcessor& p)
     addAndMakeVisible (keyboard);
     for (auto* b : { &zonesBox, &leftBox, &rightBox, &voiceBox }) addAndMakeVisible (*b);
     addAndMakeVisible (chordTypeBox);
+    for (auto* b : { &leftChannelBox, &rightChannelBox })
+    {
+        b->addItem ("Ch: same", 1);
+        for (int i = 1; i <= 16; ++i) b->addItem ("Ch " + juce::String (i), i + 1);
+        b->setTooltip ("MIDI channel this hand sends on (needs Hand zones). 'Same' keeps the keyboard's channel");
+        addAndMakeVisible (*b);
+    }
     addAndMakeVisible (chordTypeLabel);
     {
         auto setParam = [this] (const char* id, int v)
@@ -268,6 +275,7 @@ void TonnetzEditor::Content::resized()
     {
         const int y = hand == 0 ? 104 : 226;
         (hand == 0 ? leftBox : rightBox).setBounds (1094, y, 58, 26);
+        (hand == 0 ? leftChannelBox : rightChannelBox).setBounds (1005, y, 85, 26);
         for (int i = 0; i < 3; ++i) modeBtns[(size_t) hand][(size_t) i].setBounds (906 + i * 83, y + 34, 80, h);
         (hand == 0 ? leftScaleBox : rightScaleBox).setBounds (906, y + 70, 170, h);
         (hand == 0 ? leftKeyBox : rightKeyBox).setBounds (1082, y + 70, 70, h);
@@ -317,7 +325,7 @@ void TonnetzEditor::Content::paint (juce::Graphics& g)
         g.fillEllipse (906.0f, (float) y + 8.0f, 10.0f, 10.0f);
         g.setColour (style::ink);
         g.setFont (style::font (13.0f, juce::Font::bold));
-        g.drawText (hand == 0 ? "Left hand" : "Right hand", juce::Rectangle<int> (924, y, 150, 26), juce::Justification::centredLeft, false);
+        g.drawText (hand == 0 ? "Left hand" : "Right hand", juce::Rectangle<int> (924, y, 80, 26), juce::Justification::centredLeft, false);
     }
     g.setColour (style::line);
     g.fillRect (906, 216, 246, 1);
@@ -370,6 +378,8 @@ TonnetzEditor::TonnetzEditor (TonnetzProcessor& p)
     leftAtt = std::make_unique<ButtonAtt> (a, ids::leftOn, content.leftBox);
     rightAtt = std::make_unique<ButtonAtt> (a, ids::rightOn, content.rightBox);
     voiceAtt = std::make_unique<ButtonAtt> (a, ids::voiceLead, content.voiceBox);
+    leftChannelAtt = std::make_unique<ComboAtt> (a, ids::leftChannel, content.leftChannelBox);
+    rightChannelAtt = std::make_unique<ComboAtt> (a, ids::rightChannel, content.rightChannelBox);
     tonnetzAtt = std::make_unique<ComboAtt> (a, ids::tonnetz, content.tonnetzBox);
     dualAtt = std::make_unique<ButtonAtt> (a, ids::dual, content.dualBox);
     chordTypeAtt = std::make_unique<ComboAtt> (a, ids::chordType, content.chordTypeBox);
@@ -472,6 +482,8 @@ void TonnetzEditor::timerCallback()
     content.syncChips();
     {
         const bool zones = *a.getRawParameterValue (ids::zonesOn) > 0.5f;
+        content.leftChannelBox.setEnabled (zones);
+        content.rightChannelBox.setEnabled (zones);
         content.leftScaleBox.setEnabled (zones);
         content.rightScaleBox.setEnabled (zones);
         content.leftKeyBox.setEnabled (zones && content.leftScaleBox.getSelectedId() > 1);
