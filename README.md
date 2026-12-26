@@ -91,7 +91,7 @@ only along its edges, where the pattern wraps around.
 * **Dual** – the chicken-wire (hexagonal) representation: chord circles (italic = minor-ish), shared-note links, and
   note hexagons.
 * **Trace trajectory (experimental)** – records the path of nodes/chords you visit (yellow notes, green triads,
-  heavier edges) Works for lattice clicks, and MIDI
+  heavier edges). Works for lattice clicks, and MIDI
   from your keyboard. "Reset trace" clears it.
 * **Chord name** in the Chord panel on the left.
 * **Dark** mode is on by default; switch it off for the light look.
