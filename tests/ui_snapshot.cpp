@@ -241,62 +241,6 @@ int main (int argc, char** argv)
         setP (proc, ids::rightOn, 1.0f); setP (proc, ids::zonesOn, 0.0f);
     }
 
-    // ---- MIDI control of the brackets and bars ----------------------------------------------------
-    {
-        proc.allNotesOff();
-        juce::AudioBuffer<float> audio (2, 512);
-        juce::MidiBuffer flush;
-        proc.processBlock (audio, flush);
-        setP (proc, ids::zonesOn, 1.0f);
-        auto cc = [&] (int number, int value)
-        {
-            juce::MidiBuffer b;
-            b.addEvent (juce::MidiMessage::controllerEvent (1, number, value), 0);
-            proc.processBlock (audio, b);
-            int left = 0;
-            for (auto e : b) if (e.getMessage().isController()) ++left;
-            return left;
-        };
-        auto value = [&] (const char* id) { return (int) std::lround (*proc.apvts.getRawParameterValue (id)); };
-        CHECK (cc (20, 0) == 1); // unmapped controllers pass through
-        const char* const params[] = { ids::leftIn, ids::leftOut, ids::rightIn, ids::rightOut };
-        for (int slot = 0; slot < 4; ++slot)
-        {
-            proc.learnCc (slot);
-            CHECK (cc (20 + slot, 0) == 0); // learned and swallowed
-            CHECK (proc.getCcLearn() == -1 && proc.getCcMapping (slot) == 20 + slot);
-            CHECK (value (params[slot]) == 0);
-            cc (20 + slot, 127);
-            CHECK (value (params[slot]) == 84); // the top of the keyboard
-        }
-        cc (23, 0);
-        juce::MidiBuffer on;
-        on.addEvent (juce::MidiMessage::noteOn (1, 48 + 24, (juce::uint8) 90), 0);
-        setP (proc, ids::rightIn, 72.0f);
-        setP (proc, ids::leftOn, 0.0f);
-        proc.processBlock (audio, on);
-        juce::MidiBuffer turn;
-        turn.addEvent (juce::MidiMessage::controllerEvent (1, 23, 72), 0); // move the right bar with the knob
-        proc.processBlock (audio, turn);
-        int ons = 0;
-        for (auto e : turn) if (e.getMessage().isNoteOn()) ++ons;
-        CHECK (ons == 1); // the held note followed
-        juce::MemoryBlock saved;
-        proc.getStateInformation (saved);
-        for (int slot = 0; slot < 4; ++slot) proc.setCcMapping (slot, -1);
-        proc.setStateInformation (saved.getData(), (int) saved.getSize());
-        CHECK (proc.getCcMapping (3) == 23);
-        proc.learnCc (1);
-        cc (23, 5); // re-using a controller moves it
-        CHECK (proc.getCcMapping (1) == 23 && proc.getCcMapping (3) == -1);
-        for (int slot = 0; slot < 4; ++slot) proc.setCcMapping (slot, -1);
-        proc.allNotesOff();
-        proc.processBlock (audio, flush);
-        setP (proc, ids::leftIn, 48.0f); setP (proc, ids::leftOut, 24.0f);
-        setP (proc, ids::rightIn, 60.0f); setP (proc, ids::rightOut, 60.0f);
-        setP (proc, ids::leftOn, 1.0f); setP (proc, ids::zonesOn, 0.0f);
-    }
-
     // ---- keyboard input snapping (thru on, snap on, C major enabled) -------------------------------
     {
         proc.allNotesOff();

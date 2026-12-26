@@ -97,12 +97,18 @@ Switch on **Arpeggiator** or **Strum** in the **Motion** panel and choose which 
 
 ### Controlling it from hardware
 
-**Brackets and bars:** right-click a bracket, its **L** / **R** tab or its bar, choose **Learn MIDI controller**, then
-move a knob or fader. The full travel of the control covers the whole keyboard. Right-click again to remove it. The
-controller has to reach Tonnetz Chords along with your keys, and once learned it is not passed on to the instrument.
-Assignments are saved with your project.
+The settings are automatable, so you can put them on knobs or faders. The brackets are **Left keys from** and
+**Right keys from**, and the bars are **Left plays from** and **Right plays from**.
 
-The other settings are automatable, so you can also link them through your DAW.
+**FL Studio, plugin on its own channel:** use *Link to controller* on the setting.
+
+**FL Studio, inside Patcher:**
+
+1. On the Patcher map, right-click **Tonnetz Chords**, open **Activate** and turn on the settings you want. Each one
+   adds a connection point to the module.
+2. On the **Surface** tab, add a knob or slider for each.
+3. Back on the map, wire each Surface control to its connection point.
+4. Right-click the Surface control, choose **Link to controller** and move your hardware knob.
 
 ### If something is wrong
 
@@ -184,7 +190,7 @@ Both work on notes from your keyboard, not on clicks in the lattice.
   Moving the bar while a chord is held re-triggers it as the bar slides over the notes (the lowest note moves to the top when the bar's left edge passes it), and the held chord keeps its root.
   In Notes or Root mode a held note keeps its name and jumps an octave as the bar passes it. Nothing retriggers if the sounding notes don't change.
   With Smooth voicing on, a newly pressed chord stays close to the previous one rather than inside the bar; dragging the bar still moves held chords.
-* Right-click a bracket or bar to control it from a knob or fader (see *Controlling it from hardware*).
+* All of these are automatable parameters (the bars are *Left plays from* / *Right plays from*), so in FL Studio you can link them to a knob or fader on your controller.
 
 ### Other controls
 

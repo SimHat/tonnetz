@@ -24,9 +24,6 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
 
-    // Which hand position is under the point, as a processor controller slot (-1 none).
-    int controlSlotAt (juce::Point<float>) const;
-
     // The drag logic behind the mouse handlers (also used by the tests).
     void beginDrag (juce::Point<float>);
     void dragTo (juce::Point<float>);
@@ -59,8 +56,6 @@ private:
     std::array<bool, 128> active {}, down {};
     int params[8] {};
     bool zones = false, leftOn = true, rightOn = true;
-    int learning = -1;
-    void showControlMenu (int slot);
 
     Target dragging = Target::none;
     float dragStartX = 0;

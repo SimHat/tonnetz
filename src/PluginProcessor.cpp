@@ -260,50 +260,10 @@ std::array<int, 12> TonnetzProcessor::getPitchClassCounts() const
 // ---------------------------------------------------------------------------------------------
 // audio thread
 // ---------------------------------------------------------------------------------------------
-const char* TonnetzProcessor::ccParam (int slot)
-{
-    static const char* const names[numCcSlots] = { ids::leftIn, ids::leftOut, ids::rightIn, ids::rightOut };
-    return names[slot];
-}
-
-// Takes mapped controllers (and the one being learned) out of the incoming MIDI and moves the hand positions.
-void TonnetzProcessor::applyControllers (juce::MidiBuffer& midi)
-{
-    juce::MidiBuffer rest;
-    for (const auto meta : midi)
-    {
-        const auto m = meta.getMessage();
-        bool used = false;
-        if (m.isController() && m.getControllerNumber() < 120) // 120 and up are channel mode messages
-        {
-            const int key = (m.getChannel() - 1) * 128 + m.getControllerNumber();
-            const int learning = ccLearn.exchange (-1);
-            if (learning >= 0)
-            {
-                for (auto& other : ccMap) if (other.load() == key) other = -1; // one controller, one job
-                setCcMapping (learning, key);
-            }
-            for (int slot = 0; slot < numCcSlots; ++slot)
-                if (ccMap[(size_t) slot].load() == key)
-                {
-                    used = true;
-                    if (auto* prm = apvts.getParameter (ccParam (slot)))
-                    {
-                        const float v = (float) m.getControllerValue() / 127.0f;
-                        if (std::abs (prm->getValue() - v) > 0.001f) prm->setValueNotifyingHost (v);
-                    }
-                }
-        }
-        if (! used) rest.addEvent (m, meta.samplePosition);
-    }
-    midi.swapWith (rest);
-}
-
 void TonnetzProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     audio.clear();
-    applyControllers (midi); // before anything reads the hand positions
 
     constexpr int vel = 100, ch = 1; // lattice clicks: fixed velocity, channel 1
     constexpr bool thru = true; // incoming MIDI is always forwarded
@@ -736,7 +696,6 @@ void TonnetzProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     auto state = apvts.copyState();
     if (savedEditorWidth > 0) state.setProperty ("editorWidth2", savedEditorWidth, nullptr);
-    for (int i = 0; i < numCcSlots; ++i) state.setProperty ("cc" + juce::String (i), ccMap[(size_t) i].load(), nullptr);
     {
         const juce::ScopedLock sl (enabledLock);
         state.setProperty ("enabledSet", juce::String (enabled.serialize()), nullptr);
@@ -754,7 +713,6 @@ void TonnetzProcessor::setStateInformation (const void* data, int size)
             auto vt = juce::ValueTree::fromXml (*xml);
             savedEditorWidth = (int) vt.getProperty ("editorWidth2", 0); // older "editorWidth" values are ignored on purpose
             apvts.replaceState (vt);
-            for (int i = 0; i < numCcSlots; ++i) setCcMapping (i, (int) vt.getProperty ("cc" + juce::String (i), -1));
             if (vt.hasProperty ("enabledSet"))
             {
                 {
