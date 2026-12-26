@@ -35,10 +35,11 @@ jobs:
                      + "    (void) nsWindow;" + nl
                      + "    return {};   // CGWindowListCreateImage is unavailable in the macOS 15 SDK" + nl
                      + "   #else" + nl)
-              s = s.replace(head, head + ins, 1)
+              i = s.index(head) + len(head)
+              s = s[:i] + ins + s[i:]
               tail = "        return result;" + nl + "    }" + nl + "}" + nl
-              assert tail in s, "snapshot function end not found"
-              s = s.replace(tail, "        return result;" + nl + "    }" + nl + "   #endif" + nl + "}" + nl, 1)
+              j = s.index(tail, i + len(ins))
+              s = s[:j] + "        return result;" + nl + "    }" + nl + "   #endif" + nl + "}" + nl + s[j + len(tail):]
               open(p, "w", newline="").write(s)
           print("patched", p)
           EOF
