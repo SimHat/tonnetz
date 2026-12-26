@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds the macOS VST3. Manual only: there are deliberately no push,
+# pull_request or schedule triggers, so mirroring to GitHub never starts a build.
+name: macOS build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Core logic tests
+        run: |
+          clang++ -std=c++17 -Isrc tests/core_tests.cpp -o core_tests
+          ./core_tests
+
+      # The deployment target must stay below 15.0: JUCE 7 calls a screen capture
+      # function that the macOS 15 SDK only allows for older targets.
+      - name: Configure universal build for Apple Silicon and Intel
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DTONNETZ_BUILD_TESTS=OFF
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target TonnetzChords_VST3 --parallel 3
+
+      - name: Sign (ad-hoc) and package
+        run: |
+          plugin="build/TonnetzChords_artefacts/Release/VST3/Tonnetz Chords.vst3"
+          codesign --force --deep --sign - "$plugin"
+          codesign --verify --deep --strict "$plugin"
+          lipo -info "$plugin/Contents/MacOS/Tonnetz Chords"
+          ditto -c -k --keepParent "$plugin" Tonnetz-Chords-macOS-VST3.zip
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Tonnetz-Chords-macOS-VST3
+          path: Tonnetz-Chords-macOS-VST3.zip
+          if-no-files-found: error
