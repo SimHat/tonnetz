@@ -16,6 +16,30 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # JUCE 7.0.12 calls CGWindowListCreateImage, which the macOS 15 SDK marks unavailable, so
+      # juceaide fails to build during configure. The function only snapshots native windows
+      # (unused by the plugin); patch it to return an empty image. Same fix as Microcosm's macOS job.
+      - name: Patch JUCE 7.0.12 for the macOS 15 SDK
+        run: |
+          python3 - <<'EOF'
+          p = "third_party/JUCE/modules/juce_gui_basics/native/juce_Windowing_mac.mm"
+          s = open(p, "r", newline="").read()
+          nl = "\r\n" if "\r\n" in s else "\n"
+          head = "static Image createNSWindowSnapshot (NSWindow* nsWindow)" + nl + "{" + nl
+          assert head in s, "snapshot function not found"
+          if "CGWindowListCreateImage is unavailable in the macOS 15 SDK" not in s:
+              ins = ("   #if defined (MAC_OS_VERSION_15_0) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_VERSION_15_0" + nl
+                     + "    (void) nsWindow;" + nl
+                     + "    return {};   // CGWindowListCreateImage is unavailable in the macOS 15 SDK" + nl
+                     + "   #else" + nl)
+              s = s.replace(head, head + ins, 1)
+              tail = "        return result;" + nl + "    }" + nl + "}" + nl
+              assert tail in s, "snapshot function end not found"
+              s = s.replace(tail, "        return result;" + nl + "    }" + nl + "   #endif" + nl + "}" + nl, 1)
+              open(p, "w", newline="").write(s)
+          print("patched", p)
+          EOF
+
       - name: Core logic tests
         run: |
           clang++ -std=c++17 -Isrc tests/core_tests.cpp -o core_tests
