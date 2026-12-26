@@ -79,6 +79,15 @@ public:
     const juce::String getProgramName (int) override { return {}; }
     void changeProgramName (int, const juce::String&) override {}
 
+    // MIDI control of the hand positions (slot 0 left bracket, 1 left bar, 2 right bracket, 3 right bar).
+    // A mapping is channel * 128 + controller number; -1 means none. Mapped controllers are not passed on.
+    static constexpr int numCcSlots = 4;
+    static const char* ccParam (int slot);
+    void learnCc (int slot) { ccLearn = slot; }   // -1 cancels
+    int getCcLearn() const { return ccLearn.load(); }
+    int getCcMapping (int slot) const { return ccMap[(size_t) slot].load(); }
+    void setCcMapping (int slot, int value) { ccMap[(size_t) slot] = value; }
+
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
@@ -188,4 +197,8 @@ private:
     int lastBendOffset = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TonnetzProcessor)
+
+    std::array<std::atomic<int>, numCcSlots> ccMap { -1, -1, -1, -1 };
+    std::atomic<int> ccLearn { -1 };
+    void applyControllers (juce::MidiBuffer&);
 };

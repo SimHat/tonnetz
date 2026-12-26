@@ -31,7 +31,9 @@ void KeyboardView::update()
     const bool l = *v.getRawParameterValue (ids::leftOn) > 0.5f;
     const bool r = *v.getRawParameterValue (ids::rightOn) > 0.5f;
 
-    bool changed = a != active || d != down || z != zones || l != leftOn || r != rightOn;
+    const int learn = proc.getCcLearn();
+    bool changed = a != active || d != down || z != zones || l != leftOn || r != rightOn || learn != learning;
+    learning = learn;
     for (int i = 0; i < 4; ++i) changed = changed || p[i] != params[i];
     if (changed)
     {
@@ -149,6 +151,17 @@ void KeyboardView::paint (juce::Graphics& g)
         g.setColour (colour);
         g.fillRect (lineRect (right, out));
     }
+
+    if (learning >= 0)
+    {
+        static const char* const names[] = { "left bracket", "left bar", "right bracket", "right bar" };
+        const auto box = juce::Rectangle<float> (360.0f, 24.0f).withCentre ({ (float) getWidth() * 0.5f, top + kh * 0.5f });
+        g.setColour (juce::Colours::black.withAlpha (0.85f));
+        g.fillRoundedRectangle (box, 5.0f);
+        g.setColour (juce::Colours::white);
+        g.setFont (style::font (13.0f, juce::Font::bold));
+        g.drawText ("Move a knob or fader for the " + juce::String (names[learning]), box, juce::Justification::centred, false);
+    }
 }
 
 // Grab zones are generous on purpose:
@@ -223,9 +236,49 @@ void KeyboardView::endDrag()
     dragging = Target::none;
 }
 
+int KeyboardView::controlSlotAt (juce::Point<float> p) const
+{
+    switch (hitTarget (p))
+    {
+        case Target::leftBracket:  return 0;
+        case Target::leftLine:     return 1;
+        case Target::rightBracket: return 2;
+        case Target::rightLine:    return 3;
+        default:                   return -1;
+    }
+}
+
+void KeyboardView::showControlMenu (int slot)
+{
+    static const char* const names[] = { "Left bracket", "Left bar", "Right bracket", "Right bar" };
+    const int mapping = proc.getCcMapping (slot);
+    juce::PopupMenu menu;
+    menu.addSectionHeader (names[slot]);
+    if (proc.getCcLearn() == slot)
+        menu.addItem (3, "Cancel learning");
+    else
+        menu.addItem (1, "Learn MIDI controller (then move a knob)");
+    menu.addItem (2, mapping >= 0 ? "Remove CC " + juce::String (mapping % 128) + " (channel " + juce::String (mapping / 128 + 1) + ")"
+                                  : juce::String ("No controller assigned"), mapping >= 0);
+    juce::Component::SafePointer<KeyboardView> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [safe, slot] (int result)
+    {
+        if (safe == nullptr) return;
+        if (result == 1) safe->proc.learnCc (slot);
+        if (result == 2) safe->proc.setCcMapping (slot, -1);
+        if (result == 3) safe->proc.learnCc (-1);
+    });
+}
+
 void KeyboardView::mouseDown (const juce::MouseEvent& e)
 {
-    if (e.mods.isLeftButtonDown()) beginDrag (e.position);
+    if (e.mods.isPopupMenu())
+    {
+        const int slot = controlSlotAt (e.position);
+        if (slot >= 0) showControlMenu (slot);
+    }
+    else if (e.mods.isLeftButtonDown())
+        beginDrag (e.position);
 }
 
 void KeyboardView::mouseDrag (const juce::MouseEvent& e) { dragTo (e.position); }

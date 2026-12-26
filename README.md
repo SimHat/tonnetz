@@ -97,8 +97,12 @@ Switch on **Arpeggiator** or **Strum** in the **Motion** panel and choose which 
 
 ### Controlling it from hardware
 
-The settings are automatable. In FL Studio, try *Link to controller* to put the **Left plays from** and
-**Right plays from** bars on knobs or faders.
+**Brackets and bars:** right-click a bracket, its **L** / **R** tab or its bar, choose **Learn MIDI controller**, then
+move a knob or fader. The full travel of the control covers the whole keyboard. Right-click again to remove it. The
+controller has to reach Tonnetz Chords along with your keys, and once learned it is not passed on to the instrument.
+Assignments are saved with your project.
+
+The other settings are automatable, so you can also link them through your DAW.
 
 ### If something is wrong
 
@@ -180,7 +184,7 @@ Both work on notes from your keyboard, not on clicks in the lattice.
   Moving the bar while a chord is held re-triggers it as the bar slides over the notes (the lowest note moves to the top when the bar's left edge passes it), and the held chord keeps its root.
   In Notes or Root mode a held note keeps its name and jumps an octave as the bar passes it. Nothing retriggers if the sounding notes don't change.
   With Smooth voicing on, a newly pressed chord stays close to the previous one rather than inside the bar; dragging the bar still moves held chords.
-* All of these are automatable parameters (the bars are *Left plays from* / *Right plays from*), so in FL Studio you can link them to a knob or fader on your controller.
+* Right-click a bracket or bar to control it from a knob or fader (see *Controlling it from hardware*).
 
 ### Other controls
 
