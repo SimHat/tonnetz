@@ -29,7 +29,7 @@ public:
     void resized() override;
 
     // logical (unscaled) design size
-    static constexpr int baseWidth = 1180, baseHeight = 856;
+    static constexpr int baseWidth = 1180, baseHeight = 726;
 
     // test hooks
     TonnetzView& getTonnetzView() { return content.view; }

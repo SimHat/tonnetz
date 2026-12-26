@@ -254,9 +254,9 @@ void TonnetzEditor::Content::resized()
     reset.setBounds (1016, 14, 80, h);
     darkBox.setBounds (1102, 14, 62, h);
 
-    view.setBounds (278, 58, 604, 660);
-    warning.setBounds (290, 684, 580, 26);
-    keyboard.setBounds (16, 730, 1148, 110);
+    view.setBounds (278, 58, 604, 530);
+    warning.setBounds (290, 554, 580, 26);
+    keyboard.setBounds (16, 600, 1148, 110);
 
     // chord card
     for (int i = 0; i < 4; ++i)
@@ -423,7 +423,7 @@ TonnetzEditor::TonnetzEditor (TonnetzProcessor& p)
     {
         double scale = 1.425;
         if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
-            scale = juce::jmin (scale, d->userArea.getHeight() * 0.874 / baseHeight, d->userArea.getWidth() * 0.9 / baseWidth);
+            scale = juce::jmin (scale, d->userArea.getHeight() * 0.874 / 856.0, /* sized as before the window got shorter, so the width is unchanged */ d->userArea.getWidth() * 0.9 / baseWidth);
         w = (int) std::lround (baseWidth * juce::jmax (0.6, scale));
     }
     setSize (w, (int) std::lround (w * (double) baseHeight / baseWidth));
